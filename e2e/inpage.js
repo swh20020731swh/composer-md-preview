@@ -505,6 +505,7 @@
 	 *   "tripleClick"  真实三击选段 {at}
 	 *   "shiftClick"   真实 shift+click 扩选 {at}
 	 */
+	let readingBlockPositions;
 	async function op(o) {
 		var ci = getCardInput();
 		if (!ci) return { ok: false, error: "no-input" };
@@ -550,6 +551,20 @@
 			const before = scroll.scrollTop;
 			scroll.scrollTop = before >= 64 ? before - 64 : before + 64;
 			if (Math.abs(before - scroll.scrollTop) < 32) return { ok: false, got: "输入框未滚过一行" };
+		} else if (o.type === "expectReadingBlocks") {
+			const view = ci.card.querySelector(".dsh-cl-reading:not([hidden])");
+			if (!view) return { ok: false, got: "选字时排版消失" };
+			if (!o.baseline && !CSS.highlights.get("dsh-cl-selection")?.size) return { ok: false, got: "选中文字未高亮" };
+			const scroll = ci.card.querySelector("[data-input-scroll]");
+			const origin = scroll.getBoundingClientRect().top - scroll.scrollTop;
+			if (o.baseline) readingBlockPositions = {};
+			for (const selector of [".dsh-cl-reading-code", ".dsh-cl-reading-language", "blockquote", "hr"]) {
+				const box = view.querySelector(selector)?.getBoundingClientRect();
+				if (!box?.width || !box.height) return { ok: false, got: "排版缺少 " + selector };
+				const y = box.top - origin;
+				if (o.baseline) readingBlockPositions[selector] = y;
+				else if (Math.abs(y - readingBlockPositions[selector]) > 1) return { ok: false, got: selector + " 选字或滚动后错位" };
+			}
 		} else if (o.type === "expectPaintedBlocks") {
 			const overlay = ci.card.querySelector(OV_SEL);
 			if (!overlay || getComputedStyle(overlay).visibility !== "visible") return { ok: false, got: "未进入原生选区绘制" };

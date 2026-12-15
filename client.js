@@ -2300,7 +2300,8 @@ window.__ModuleLoader__.load({
 				.dsh-cl-reading :is(.dsh-cl-reading-blank,.dsh-cl-reading-empty) { display: block; min-block-size: 1lh; }
 				.dsh-cl-reading .dsh-cl-reading-blank + * { margin-block-start: 0; }
 				.dsh-cl-reading :has(+ .dsh-cl-reading-blank) { margin-block-end: 0; }
-				.dsh-cl-reading::selection, .dsh-cl-reading ::selection {
+				.dsh-cl-reading::selection, .dsh-cl-reading ::selection,
+				.dsh-cl-reading::highlight(dsh-cl-selection), .dsh-cl-reading ::highlight(dsh-cl-selection) {
 					background: var(--dsh-cl-selection-bg,var(--dsw-alias-bg-document-selection,Highlight));
 					color: var(--dsh-cl-selection-fg,HighlightText);
 				}
@@ -2671,6 +2672,7 @@ window.__ModuleLoader__.load({
 		function hideReading(card) {
 			const view = card.__dshClReading;
 			if (!view) return;
+			clearReadingSelection(view);
 			view.hidden = true;
 			view.parentElement?.classList.remove("dsh-cl-reading-on");
 			clearReadingOffset(view);
@@ -2805,6 +2807,32 @@ window.__ModuleLoader__.load({
 			return range.getClientRects()[0];
 		}
 
+		function clearReadingSelection(view) {
+			if (!view.__selection) return;
+			CSS.highlights.delete("dsh-cl-selection");
+			view.__selection = null;
+		}
+
+		// 原生编辑器仍持有有方向的选区。只在阅读层绘制对应的可见文字，
+		// 不展开选区经过的 Markdown 标记，也不往文字节点里插入高亮标签。
+		function readingSelectionRange(view, anchor, focus) {
+			if (!CSS.highlights || typeof Highlight !== "function" || anchor == null || focus == null) return null;
+			const start = Math.min(anchor, focus), end = Math.max(anchor, focus);
+			const previous = view.__selection;
+			if (previous?.start === start && previous.end === end) return previous.range;
+			const from = readingPointForOffset(view, start);
+			const to = readingPointForOffset(view, end);
+			if (!from || !to) return null;
+			const range = document.createRange();
+			range.setStart(from.node, from.offset);
+			range.setEnd(to.node, to.offset);
+			// 仅选中了隐藏标记时，回到原文显示实际选中的字符。
+			if (range.collapsed || !range.toString()) return null;
+			view.__selection = { start, end, range };
+			CSS.highlights.set("dsh-cl-selection", new Highlight(range));
+			return range;
+		}
+
 		function mountReading(card, input) {
 			const view = document.createElement("div");
 			view.className = "dsh-cl-reading";
@@ -2847,7 +2875,12 @@ window.__ModuleLoader__.load({
 			};
 			view.addEventListener("pointerdown", (e) => {
 				if (e.button !== 0 || !e.isPrimary) return;
-				const anchor = e.shiftKey ? domOffsetOf(input, buildAnchors(input), true) : null;
+				// 加粗等操作已写入原文，下一帧排版可能还没运行。命中测试必须用最新偏移。
+				const anchors = buildAnchors(input);
+				if (view.__source !== anchorsText(anchors)) render(card);
+				if (view.hidden) return;
+				clearReadingSelection(view);
+				const anchor = e.shiftKey ? domOffsetOf(input, anchors, true) : null;
 				view.__dragStart?.events.abort();
 				const events = new AbortController();
 				view.__dragStart = { id:e.pointerId, x:e.clientX, y:e.clientY, anchor, hit:readingHit(view, e.clientX, e.clientY), events };
@@ -2959,6 +2992,7 @@ window.__ModuleLoader__.load({
 			for (const [i, block] of view.querySelectorAll(blocks).entries()) {
 				if (block.scrollLeft) scrolled.push({ i, left: block.scrollLeft, text: block.textContent });
 			}
+			clearReadingSelection(view);
 			view.replaceChildren(fragment);
 			if (scrolled.length) {
 				const next = view.querySelectorAll(blocks);
@@ -2991,11 +3025,12 @@ window.__ModuleLoader__.load({
 			if (!refreshReading(view, src, refs)) { hideReading(card); return; }
 			const focused = document.activeElement === input;
 			let pos = composition ? composition.focus : card.__dshClCaret;
-			if (!focused && view.__token) {
+			// 拖选期间焦点会短暂离开输入框。保持已展开的标记，直到松手交还选区。
+			if (!focused && !view.__dragStart && view.__token) {
 				view.__token.raw.replaceWith(view.__token.formatted);
 				view.__token = view.__point = null;
 			}
-			if (!focused && view.__fence) {
+			if (!focused && !view.__dragStart && view.__fence) {
 				setActiveReadingFence(view, null);
 				view.__point = null;
 			}
@@ -3015,9 +3050,17 @@ window.__ModuleLoader__.load({
 					}
 				} else card.__dshClReadingDelete = null;
 			}
-			const point = focused && collapsed && pos != null ? editableReadingPoint(view, src, pos) : null;
-			// 原生编辑器保管选区。阅读层只在能找到准确落点时显示输入光标。
-			if (focused && (!point || readingSourceOffset(view, point.node, point.offset) !== pos)) { hideReading(card); return; }
+			let range = null, point = null;
+			if (focused && !collapsed) {
+				range = readingSelectionRange(view, pos, card.__dshClFocus);
+				if (!range) { hideReading(card); return; }
+			} else {
+				clearReadingSelection(view);
+				if (focused) {
+					point = pos != null && editableReadingPoint(view, src, pos);
+					if (!point || readingSourceOffset(view, point.node, point.offset) !== pos) { hideReading(card); return; }
+				}
+			}
 			if (view.hidden) {
 				view.style.setProperty("--cl-reading-padding", getComputedStyle(input).padding);
 				view.hidden = false;
@@ -3025,6 +3068,14 @@ window.__ModuleLoader__.load({
 			}
 			const caret = card.__dshClReadCaret;
 			caret.hidden = !point;
+			if (range) {
+				// 宿主的复制菜单读取原生选区坐标。将其中心和上沿对准阅读区。
+				const visible = range.getBoundingClientRect();
+				const native = window.getSelection().getRangeAt(0).getBoundingClientRect();
+				alignInputOffset(view, visible.left + visible.width / 2 - native.left - native.width / 2, visible.top - native.top);
+				if (card.__dshClFloat) updateFloat(card, card.__dshClFloat);
+				return;
+			}
 			if (!point) return;
 			let rect = readingCaretRect(point);
 			if (!rect?.height) { hideReading(card); return; }
@@ -3052,7 +3103,11 @@ window.__ModuleLoader__.load({
 			if (moved) {
 				const scroll = card.querySelector(SCROLL_SEL);
 				const bounds = scroll?.getBoundingClientRect();
-				if (bounds && (rect.top < bounds.top || rect.bottom > bounds.bottom)) scroll.scrollTop += rect.top < bounds.top ? rect.top - bounds.top : rect.bottom - bounds.bottom;
+				if (bounds && rect.top < bounds.top) scroll.scrollTop += rect.top - bounds.top;
+				else if (bounds && pos === src.length && rect.bottom >= bounds.bottom - 1) {
+					// 最后一行贴着下沿时一并露出底部留白，避免开始拖选时浏览器再滚一小段。
+					scroll.scrollTop = scroll.scrollHeight;
+				} else if (bounds && rect.bottom > bounds.bottom) scroll.scrollTop += rect.bottom - bounds.bottom;
 				caret.__lastPos = pos;
 				caret.__lastSrc = src;
 			}
@@ -3081,8 +3136,10 @@ window.__ModuleLoader__.load({
 				nativeRect = textRange?.getClientRects()[0];
 			}
 			if (!nativeRect?.height) return;
-			const dx = rect.left - nativeRect.left;
-			const dy = rect.bottom - nativeRect.bottom;
+			alignInputOffset(view, rect.left - nativeRect.left, rect.bottom - nativeRect.bottom);
+		}
+
+		function alignInputOffset(view, dx, dy) {
 			if (Math.abs(dx) > .1) {
 				view.__inputX = (view.__inputX || 0) + dx;
 				view.parentElement.style.setProperty("--cl-input-x", view.__inputX + "px");
@@ -3211,6 +3268,7 @@ window.__ModuleLoader__.load({
 			const lines = src.split("\n");
 			const caret = domOffsetOf(input, anchors, true);
 			const caretF = domOffsetOf(input, anchors, false);
+			card.__dshClFocus = caretF;
 			const cursorLine = caret == null ? -1 : src.slice(0, caret).split("\n").length - 1;
 
 			// 焦点行（v0.3.0）：选区覆盖行=源码形态，其余行=阅读形态；无焦点全阅读。
@@ -3542,7 +3600,7 @@ window.__ModuleLoader__.load({
 			}
 			const text = String(sel);
 			if (!text.trim()) { floatBar.classList.remove("dsh-cl-float-on"); return; }
-			const rect = sel.getRangeAt(0).getBoundingClientRect();
+			const rect = (card.__dshClReading?.__selection?.range || sel.getRangeAt(0)).getBoundingClientRect();
 			if (!rect || (rect.width === 0 && rect.height === 0)) { floatBar.classList.remove("dsh-cl-float-on"); return; }
 			floatBar.style.left = Math.round(rect.left + rect.width / 2 - 70) + "px";
 			floatBar.style.top = Math.round(rect.top - 40) + "px";
@@ -4241,6 +4299,7 @@ window.__ModuleLoader__.load({
 						card.style.removeProperty("--dsh-cl-code-font");
 					}
 					CSS.highlights?.delete("dsh-cl-composition");
+					CSS.highlights?.delete("dsh-cl-selection");
 					const s = document.getElementById(STYLE_ID);
 					if (s) s.remove();
 					// 卡外工具栏全局兜底：card 已随会话切换消失时上面的引用清不到

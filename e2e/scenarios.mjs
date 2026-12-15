@@ -131,7 +131,8 @@ const wrapSel = (s, from, to, mark = "**") => s.slice(0, from) + mark + s.slice(
 
 // ---------- 场景矩阵 ----------
 const scrollDraft = ["```py", "def {}", "```", "type something", "> 引用甲", "> 引用乙", "---",
-	...Array.from({ length: 36 }, (_, n) => "普通正文第 " + (n + 1) + " 行")].join("\n");
+	...Array.from({ length: 36 }, (_, n) => "普通正文第 " + (n + 1) + " 行"), "---", "结尾普通正文"].join("\n");
+const ruleOffset = scrollDraft.lastIndexOf("---");
 const checkScrolledBlocks = { type: "expectPaintedBlocks", blocks: [
 	{ selector: ".dsh-cl-bg", from: 0, to: 2 },
 	{ selector: ".dsh-cl-lang", from: 0, to: 0, part: "label" },
@@ -1391,10 +1392,17 @@ export const SCENARIOS = [
 			{ type: "cdpKey", key: "Enter", shift: true },
 			{ type: "cdpType", text: "继续输入" },
 			{ type: "expectSrc", expect: scrollDraft + "\n继续输入" },
+			{ type: "expectReadingBlocks", baseline: true },
 			{ type: "selectRange", from: scrollDraft.length - 4, to: scrollDraft.length + 3 },
-			checkScrolledBlocks,
+			{ type: "expectReadingBlocks" },
 			{ type: "scrollEditor" },
 			{ type: "selectRange", from: scrollDraft.lastIndexOf("普通正文第 35 行"), to: scrollDraft.length - 2 },
+			{ type: "expectReadingBlocks" },
+			// 选中末尾分隔线的隐藏标记，让原文布局显示。前面的分隔线不在编辑行，仍应对齐。
+			{ type: "selectRange", from: ruleOffset, to: ruleOffset + 1 },
+			checkScrolledBlocks,
+			{ type: "scrollEditor" },
+			{ type: "selectRange", from: ruleOffset + 2, to: ruleOffset + 3 },
 			checkScrolledBlocks,
 		],
 	},

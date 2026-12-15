@@ -1,8 +1,10 @@
 # dsh-composer-live 架构深读
 
-> **Since 0.6.0**, the DSH Lexical editor owns the Markdown, selection, undo history and attachments. A separate reading surface lays out headings, lists, links, code and tables. Each visible text run maps back to its source offsets. The native editor handles composition, source mode and extended selections. The character overlay described below supplies its inline styling.
+> **Since 0.6.0**, the DSH Lexical editor owns the Markdown, selection, undo history and attachments. A separate reading surface lays out headings, lists, links, code and tables. Each visible text run maps back to its source offsets. In 0.6.9 the reading surface highlights selected text in place. The native editor still handles copying, cutting, composition and source mode.
 
-阅读层位于官方输入框旁。文本映射使用与浏览器选区相同的 UTF-16 位置。段落、链接、表格单元格和任务框保留各自的原文范围。点击排版文字时，将可见位置换回官方选区。编辑链接或任务时先检查草稿，再向官方输入框提交一次局部替换。打字时将原生选区的焦点与阅读层的光标对齐，宿主按同一位置滚动。中文组字由原生编辑器处理，阅读层从原生选区和正文取出当前拼音。多字选择或无法确定位置时使用原生布局。
+阅读层位于官方输入框旁。文本映射使用与浏览器选区相同的 UTF-16 位置。段落、链接、表格单元格和任务框保留各自的原文范围。点击排版文字时，先核对原文是否刚被修改，再将可见位置换回官方选区。编辑链接或任务时先检查草稿，再向官方输入框提交一次局部替换。打字时将原生选区的焦点与阅读层的光标对齐，宿主按同一位置滚动。中文组字由原生编辑器处理，阅读层从原生选区和正文取出当前拼音。
+
+从 0.6.9 起，拖选或按 Shift 扩选时，原生编辑器保留选区方向和原文范围。`readingSelectionRange` 将两端映射到阅读层，用 CSS 自定义高亮绘制选区，避免改动文字节点或重新排版。复制菜单的位置跟随可见选区。只选中隐藏标记、无法映射位置或浏览器不支持自定义高亮时，才回到原生布局显示选区。
 
 从 0.6.6 起，纯文本始终显示原生文字，避免拼音组字前后切换两个相差半像素的文字层。阅读层重建时，会恢复内容未变的代码块与表格的横向滚动位置。
 
@@ -123,7 +125,7 @@ Chromium 选中时用 `::selection` 反色重绘文字——透明文字被重�
 
 buildAnchors 产出 `{kind:'text', node, len} / {kind:'chip', …} / {kind:'br'} / {kind:'para'}` 序列。光标与选区的位置转换、选区包裹和工具栏状态高亮都基于它。
 
-会话与文件引用在原文里各占一个位置。Markdown 排版完成后，按原生节点的位置放入引用图标和标题的显示副本，保留 DSH 管理的原始节点。引用左右两侧分别对应原文中的前后边界。标题里的标记不参与解析，正文里的 U+FFFC 也不会生成引用。拖选等操作需要回到原生布局时，含引用的草稿只显示原生文字，避免同一行重复绘制。
+会话与文件引用在原文里各占一个位置。Markdown 排版完成后，按原生节点的位置放入引用图标和标题的显示副本，保留 DSH 管理的原始节点。引用左右两侧分别对应原文中的前后边界。标题里的标记不参与解析，正文里的 U+FFFC 也不会生成引用。需要回到原生布局时，含引用的草稿只显示原生文字，避免同一行重复绘制。
 
 **复制与粘贴（0.6.8）**。复制和剪切沿用 DSH 的剪贴板格式。HTML 中的 `span[data-composer-chip="reference"]` 标出引用位置，纯文本中有完整的会话标记或文件路径。粘贴时先对齐两份内容里的正文和换行，再按位置取出每个引用。只从纯文本读取引用值，不从 HTML 属性读取会话标识或路径。恢复过的空段落中的 `<br>` 只占位，段落边界已贡献换行。
 

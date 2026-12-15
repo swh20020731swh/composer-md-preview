@@ -60,7 +60,9 @@ When the plugin detects Markdown markers, the reading view lays out headings, pa
 
 Clicking the visible text puts the DSH caret at the corresponding character in the draft. Moving the caret onto a hidden marker or URL can reveal just that inline span. Click a link label to edit its text and address, or click a task checkbox to update `[ ]` or `[x]` in the source.
 
-When you type with an IME, the native editor receives the keystrokes and the reading view shows the composition in place. Plain text stays in the native editor throughout composition. Extended selections and positions that cannot be mapped to the reading view use the original layout. Use the `</>` button to show the entire Markdown source.
+Drag to select text or hold Shift to extend a selection. The reading view highlights the selected text in place, keeping list indentation and line breaks stable. Copy, cut, and replace operate on the corresponding Markdown source. The editor shows the original layout when only hidden markers are selected, a caret cannot be mapped, or the browser lacks custom highlights. Use the `</>` button to show the entire Markdown source.
+
+When you type with an IME, the native editor receives the keystrokes and the reading view shows the composition in place. Plain text stays in the native editor throughout composition.
 
 ### Light and dark themes
 
