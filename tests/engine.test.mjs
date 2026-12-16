@@ -201,8 +201,14 @@ test("vendor: upstream provenance, license and attribution are kept", () => {
   assert.match(vendorLicense, /MIT License/);
   assert.match(vendorLicense, /dsh-composer-live contributors \(zeusxx\)/);
   const license = fs.readFileSync(path.join(root, "LICENSE"), "utf8");
-  assert.match(license, /zeusxx\/dsh-composer-live/);
-  assert.match(license, /antigravity-azure-drop/);
+  assert.match(license, /^MIT License/);
+  assert.match(license, /Copyright \(c\) 2026 dsh-composer-live contributors \(zeusxx\)/);
+  assert.match(license, /Copyright \(c\) 2026 composer-md-preview contributors/);
+  const notice = fs.readFileSync(path.join(root, "NOTICE.md"), "utf8");
+  assert.match(notice, /zeusxx\/dsh-composer-live/);
+  assert.match(notice, /f1461413c742001823390601cd43fe263e57fb66/);
+  assert.match(notice, /antigravity-azure-drop/);
+  assert.match(notice, /A16Nights/);
 });
 
 test("plugin manifest, sidecar files and README references are consistent", () => {

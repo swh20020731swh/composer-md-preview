@@ -7,7 +7,7 @@ v0.2.0 起，旧版「输入框上方的预览浮层 + 标签页」整套界面�
 
 > **仓库地址**：<https://github.com/swh20020731swh/composer-md-preview>（GitHub fork，forked from [zeusxx/dsh-composer-live](https://github.com/zeusxx/dsh-composer-live)）。
 >
-> **分支来源与版权**：本仓库是 [zeusxx/dsh-composer-live](https://github.com/zeusxx/dsh-composer-live)（v0.6.9，MIT）的 Antigravity 移植分支（GitHub fork，保留上游提交历史）；CDP 注入骨架参考 [A16Nights/antigravity-azure-drop](https://github.com/A16Nights/antigravity-azure-drop)（MIT）。上游与第三方的版权声明、许可证全文见 [LICENSE](LICENSE) 与 [vendor/dsh-composer-live/LICENSE](vendor/dsh-composer-live/LICENSE)。
+> **分支来源与版权**：本仓库是 [zeusxx/dsh-composer-live](https://github.com/zeusxx/dsh-composer-live)（v0.6.9，MIT）的 Antigravity 移植分支（GitHub fork，保留上游提交历史）；CDP 注入骨架参考 [A16Nights/antigravity-azure-drop](https://github.com/A16Nights/antigravity-azure-drop)（MIT）。上游与第三方的版权声明、许可证全文见 [LICENSE](LICENSE)、[NOTICE.md](NOTICE.md) 与 [vendor/dsh-composer-live/LICENSE](vendor/dsh-composer-live/LICENSE)。
 
 ## 截图
 

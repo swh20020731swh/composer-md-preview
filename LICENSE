@@ -20,23 +20,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Third-party attribution and fork lineage:
-
-This repository is an Antigravity port (fork) of zeusxx/dsh-composer-live
-(v0.6.9, commit f1461413c742001823390601cd43fe263e57fb66, MIT License,
-Copyright (c) 2026 dsh-composer-live contributors (zeusxx),
-https://github.com/zeusxx/dsh-composer-live). The upstream engine is vendored
-in vendor/dsh-composer-live/client.js with local modifications marked
-[agyp-port] for Antigravity's DOM, theme variables, LaTeX math rendering and
-rich-paste/lifecycle fixes. See vendor/dsh-composer-live/UPSTREAM.md for the
-complete list of changes and vendor/dsh-composer-live/LICENSE for the
-verbatim upstream license text.
-
-The CDP injection skeleton in lib/cdp-injector.mjs (DevToolsActivePort
-discovery, per-page WebSocket session, addScriptToEvaluateOnNewDocument +
-Runtime.evaluate injection flow) is adapted from A16Nights/antigravity-azure-drop
-(MIT License, Copyright (c) 2026 A16Nights,
-https://github.com/A16Nights/antigravity-azure-drop).
