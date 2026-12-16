@@ -1,0 +1,21 @@
+{
+  "command": "node",
+  "args": ["server.mjs"],
+  "restart_policy": "always",
+  "display_name": "墨览 · 输入框 Markdown/LaTeX 实时排版",
+  "description": "在 Antigravity 输入框内实时排版 Markdown 并渲染 LaTeX 公式（MathML）；输入框上方格式工具栏可切换 </> 源码模式；原生编辑器保留源码与选区，选中复制得到的始终是原始 Markdown，公式不散架。",
+  "has_web_ui": true,
+  "agent_permissions": {
+    "allows_user_interactions": true
+  },
+  "ui_config": {
+    "display_name": "墨览",
+    "views": [
+      {
+        "title": "墨览状态",
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE"
+      }
+    ]
+  }
+}

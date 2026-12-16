@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>墨览 · 输入框 Markdown/LaTeX 实时排版</title>
+<style>
+  :root {
+    --bg: #0b1020; --surface: rgba(20, 26, 44, 0.82); --surface2: rgba(28, 36, 60, 0.8);
+    --border: rgba(124, 156, 255, 0.22); --text: #e7eaf2; --muted: #8d96ad;
+    --accent: #7c9cff; --accent2: #5eead4; --ok: #34d399; --warn: #fbbf24; --danger: #f87171;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f4f6fc; --surface: rgba(255,255,255,0.94); --surface2: rgba(238,242,250,0.92);
+      --border: rgba(40, 70, 160, 0.18); --text: #16203a; --muted: #5f6b86; --accent: #3f62e0; --accent2: #0d9488; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 14px 14px 24px; background: var(--bg); color: var(--text);
+    font: 13px/1.6 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .hero { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: grid; place-items: center; font-weight: 800; color: #0b1020; font-size: 15px; flex: none; }
+  .hero h1 { font-size: 15px; margin: 0; letter-spacing: .2px; }
+  .hero p { margin: 1px 0 0; color: var(--muted); font-size: 11.5px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; backdrop-filter: blur(12px); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px;
+    border: 1px solid var(--border); background: var(--surface2); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.bad { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+  .cell { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+  .cell .k { color: var(--muted); font-size: 11px; }
+  .cell .v { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; word-break: break-all; margin-top: 2px; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  button { appearance: none; border: 1px solid var(--border); background: var(--surface2); color: var(--text);
+    padding: 7px 12px; border-radius: 9px; font: 500 12.5px/1 inherit; font-family: inherit; cursor: pointer; transition: all .15s; }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #0b1020; border-color: transparent; font-weight: 700; }
+  button.primary:hover { filter: brightness(1.06); color: #0b1020; }
+  ol { margin: 6px 0 0; padding-left: 20px; }
+  li { margin: 5px 0; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 1px 5px; border-radius: 5px; background: var(--surface2); border: 1px solid var(--border); }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .err { color: var(--warn); font-size: 12px; margin-top: 8px; word-break: break-all; }
+  .pages { margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .pages div { padding: 4px 0; border-top: 1px dashed var(--border); word-break: break-all; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="logo">M</div>
+    <div>
+      <h1>墨览 · 输入框 Markdown / LaTeX 实时排版</h1>
+      <p>composer-md-preview · 复用 dsh-composer-live，输入框里边打边排版，复制仍是原始 Markdown</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span class="pill"><span id="dot" class="dot"></span><span id="stateText">正在检查…</span></span>
+      <span class="pill" id="verPill">v-</span>
+    </div>
+    <div class="grid">
+      <div class="cell"><div class="k">CDP 端口</div><div class="v" id="cdpPort">-</div></div>
+      <div class="cell"><div class="k">发现来源</div><div class="v" id="cdpSource">-</div></div>
+      <div class="cell"><div class="k">已连接窗口</div><div class="v" id="pageCount">0</div></div>
+      <div class="cell"><div class="k">注入脚本版本</div><div class="v" id="scriptVer">-</div></div>
+    </div>
+    <div id="lastErr" class="err" hidden></div>
+    <div id="pages" class="pages"></div>
+    <div class="btns">
+      <button class="primary" id="btnReinject">重新注入</button>
+      <button id="btnOpen">启用输入框实时排版</button>
+      <button id="btnToggle">切换开/关</button>
+      <button id="btnClose">停用（恢复原生输入框）</button>
+    </div>
+    <div class="hint">提示：注入后无需额外开关——直接在输入框里输入 Markdown / LaTeX 即可看到排版；输入框上方的工具栏里点 <code>&lt;/&gt;</code> 切到源码模式编辑公式，点方框图标展开阅读区。</div>
+  </div>
+
+  <div class="card">
+    <b>使用步骤</b>
+    <ol>
+      <li>用 <code>--remote-debugging-port=0</code> 启动 Antigravity（与其它本地 CDP 插件共用端口，无需改 <code>app.asar</code>）。</li>
+      <li>在 Antigravity 的 Plugins 里启用本插件，Sidecar 会自动连接主窗口并注入排版脚本。</li>
+      <li>回到聊天输入框直接输入：含 Markdown 标记或 LaTeX 公式（<code>$...$</code>、<code>$$...$$</code>、<code>\(...\)</code>、<code>\[...\]</code>）时，输入框内就地显示标题、列表、表格、任务框、代码块与 MathML 公式；纯文本则仍是原生输入框。工具栏提供粗体/斜体/行内代码/链接/列表/块按钮、<code>&lt;/&gt;</code> 源码模式和展开按钮。</li>
+      <li>选中排版后的任意文字按 <code>Ctrl+C</code>：剪贴板拿到的是<b>原始 Markdown 源码</b>，公式保持 <code>$...$</code> / <code>$$...$$</code> 原样，粘贴到别处不会散架。</li>
+    </ol>
+  </div>
+</div>
+
+<script>
+(function () {
+  var token = new URLSearchParams(location.search).get("token") || "";
+  function headers(extra) {
+    var h = Object.assign({}, extra || {});
+    if (token) { h["x-codeium-sidecar-token"] = token; h["x-sidecar-token"] = token; }
+    return h;
+  }
+  function $(id) { return document.getElementById(id); }
+  function render(data) {
+    var cdp = (data && data.cdp) || {};
+    var dot = $("dot");
+    dot.className = "dot " + (cdp.connected ? "ok" : "bad");
+    $("stateText").textContent = cdp.connected ? "已连接 Antigravity 主窗口" : "未连接（等待 DevToolsActivePort）";
+    $("verPill").textContent = "插件 v" + (data.version || "-");
+    $("cdpPort").textContent = cdp.cdpPort ? String(cdp.cdpPort) : "-";
+    $("cdpSource").textContent = cdp.cdpSource || "-";
+    $("pageCount").textContent = String(cdp.pageCount || 0);
+    $("scriptVer").textContent = cdp.scriptVersion || "-";
+    var err = $("lastErr");
+    if (cdp.lastError) { err.hidden = false; err.textContent = cdp.lastError; } else { err.hidden = true; err.textContent = ""; }
+    var pages = $("pages");
+    pages.innerHTML = "";
+    (cdp.pages || []).forEach(function (p) {
+      var d = document.createElement("div");
+      d.textContent = "· " + (p.title || "Antigravity") + " — " + (p.url || "");
+      pages.appendChild(d);
+    });
+  }
+  function refresh() {
+    fetch("/api/status", { headers: headers() }).then(function (r) { return r.json(); }).then(render).catch(function (e) {
+      $("dot").className = "dot bad"; $("stateText").textContent = "无法连接 Sidecar：" + e;
+    });
+  }
+  function post(path) {
+    fetch(path, { method: "POST", headers: headers({ "Content-Type": "application/json" }), body: "{}" })
+      .then(function (r) { return r.json(); })
+      .then(function () { refresh(); }).catch(function () { refresh(); });
+  }
+  $("btnReinject").addEventListener("click", function () { post("/api/reinject"); });
+  $("btnOpen").addEventListener("click", function () { post("/api/open"); });
+  $("btnToggle").addEventListener("click", function () { post("/api/toggle"); });
+  $("btnClose").addEventListener("click", function () { post("/api/close"); });
+  refresh();
+  setInterval(refresh, 3000);
+})();
+</script>
+</body>
+</html>

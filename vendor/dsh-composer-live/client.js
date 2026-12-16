@@ -63,11 +63,18 @@ window.__ModuleLoader__.load({
 		/** 轻提示 class。 */
 		const TOAST = "dsh-cl-toast";
 		/** DOM 锚点（0.1.5 官方稳定 data 属性；类名是随机 hash 不可用）。 */
-		const CARD_SEL = "[data-composer-card]";
-		const INPUT_SEL = "[data-composer-input]";
-		const SCROLL_SEL = "[data-input-scroll]";
-		const PLACEHOLDER_SEL = "[data-composer-placeholder]";
-		const MENU_SEL = '[data-trigger-menu], [role="listbox"], [role="menu"], [role="dialog"]';
+		// [agyp-port] Antigravity 适配：输入卡 / Lexical 编辑器 / 阅读层滚动容器 / 占位符锚点。
+		// 原值（DSH）："[data-composer-card]"、"[data-composer-input]"、"[data-input-scroll]"、"[data-composer-placeholder]"
+		const CARD_SEL = ".surface-composer-card";
+		const INPUT_SEL = '[data-lexical-editor="true"][contenteditable="true"]';
+		const SCROLL_SEL = ".dsh-cl-reading";
+		const PLACEHOLDER_SEL = "[data-lexical-placeholder]";
+		const MENU_SEL = '[data-trigger-menu], [data-base-ui-popup], [role="listbox"], [role="menu"], [role="dialog"]';
+		// [agyp-port] 每次 factory/apply 调用生成唯一实例令牌：重新注入/卸载后宿主节点上的旧
+		// expando（__dshClReading / __dshClReadCaret）可能残留自上一个引擎实例；旧视图的闭包
+		// 绑定旧 WeakMap（readRange/readingHit）与旧监听器，新实例复用它会重建文本节点后
+		// 命中测试全部返回 null（点阅读层无法定位光标，Backspace 自然删不掉字）。
+		const AGYP_OWNER = {};
 		const CHIP_HOST_SEL = "[data-composer-chip]";
 		/** 文本引用装饰（热词高亮）：内容参与投影（非原子 chip），但透明化下需要恢复显示。 */
 		const TEXT_REF_SEL = "[data-composer-text-ref]";
@@ -1323,15 +1330,56 @@ window.__ModuleLoader__.load({
 			return "";
 		}
 
+		// [agyp-port] 富文本粘贴里的 KaTeX / MathML 公式：KaTeX 同时输出 MathML（内含 annotation 原始 TeX）
+		// 与视觉副本 .katex-html。上游 mdInline 会把三者文本拼在一起，公式变成「渲染文字+TeX+渲染文字」
+		// 的三重乱码且没有 $ 分隔符。这里从 annotation 取回 TeX 还原成 $…$ / $$…$$，并跳过视觉副本。
+		function agypMathAnnotation(math) {
+			let anns = [];
+			try { anns = math.querySelectorAll ? math.querySelectorAll("annotation") : []; } catch (err) { anns = []; }
+			for (const a of anns) {
+				if (/^application\/x-tex/i.test(a.getAttribute("encoding") || "")) return String(a.textContent || "").trim();
+			}
+			return "";
+		}
+
+		function agypMathMarkdown(tex, display) {
+			let t = String(tex || "").trim();
+			if (!t) return "";
+			if (!display) t = t.replace(/\s+/g, " ");
+			if (t.indexOf("$") === -1 && (display || t.indexOf("\n") === -1)) {
+				return display ? "$$" + t + "$$" : "$" + t + "$";
+			}
+			return display ? "\\[" + t + "\\]" : "\\(" + t + "\\)";
+		}
+
+		function agypIsDisplayMath(math) {
+			if (math.getAttribute && math.getAttribute("display") === "block") return true;
+			try {
+				if (math.closest && math.closest(".katex-display, mjx-container[display='true'], .MathJax_Display")) return true;
+			} catch (err) { /* 离线 DOM */ }
+			return false;
+		}
+
 		/** 节点的行内 Markdown 化（递归）：br→\n；a→[text](href)（白名单协议）；
-		 * code→`x`；img 丢弃（v1 文本结构集，竞品同款决策）；script/style 剥除。 */
+		 * code→`x`；img 丢弃（v1 文本结构集，竞品同款决策）；script/style 剥除。
+		 * [agyp-port] math→$…$/$$…$$；跳过 .katex-html 视觉副本与 ANNOTATION 源码副本。 */
 		function mdInline(node) {
 			let out = "";
 			for (const c of node.childNodes) {
 				if (c.nodeType === 3) { out += normWs(c.nodeValue, node); continue; }
 				if (c.nodeType !== 1) continue;
-				const tag = c.tagName;
+				// [agyp-port] MathML 外来元素的 tagName 是小写（math/annotation/mrow），统一大写再判。
+				const tag = String(c.tagName || "").toUpperCase();
 				if (tag === "BR") { out += "\n"; continue; }
+				if (tag === "MATH") {
+					const tex = agypMathAnnotation(c);
+					if (tex) { out += agypMathMarkdown(tex, agypIsDisplayMath(c)); continue; }
+					out += mdInline(c);
+					continue;
+				}
+				if (tag === "ANNOTATION") continue;
+				const cls = (c.getAttribute && c.getAttribute("class")) || "";
+				if (/\bkatex-html\b/.test(cls)) continue;
 				if (tag === "A") {
 					const href = safeHref(c.getAttribute("href") || "");
 					const label = mdInline(c).trim() || href;
@@ -1683,10 +1731,18 @@ window.__ModuleLoader__.load({
 			parent.append(node);
 		}
 
+		// [agyp-port] 公式等原子节点（不含空 BR）：光标点落在节点自身，offset 0/1 表示原文区间
+		// 的起点/终点；原文区间内部的偏移按最近一端绘制光标，不隐藏阅读层。
+		function agypAtomicPoint(point) {
+			return !!(point && point.node && point.node === point.box && point.node.nodeType === 1
+				&& point.node.matches && point.node.matches(READING_ATOMIC) && point.node.tagName !== "BR");
+		}
+
 		function readingSourceOffset(root, node, offset) {
 			if (!node || !root.contains(node)) return null;
 			const range = readRange(node);
 			if (node.__clReference) return offset ? range.end : range.start;
+			if (node.nodeType === 1 && range && node.matches?.(READING_ATOMIC)) return offset ? range.end : range.start;
 			if (node.nodeType === 3 && range) {
 				const local = Math.min(node.length, Math.max(0, offset));
 				return range.start + Math.round((range.end - range.start) * local / node.length);
@@ -1712,6 +1768,8 @@ window.__ModuleLoader__.load({
 					if (isText) return { node, offset: atEnd ? node.length : 0 };
 					if (node.__clReference) return { node, offset: Number(atEnd), box: node.firstElementChild };
 					if (node.matches(READING_CARET_LINE)) return { node, offset: 0, box: node };
+					// [agyp-port] 公式等原子节点用自身作光标锚点（边界处的 collapsed Range 可能没有矩形）
+					if (node.matches(READING_ATOMIC) && node.tagName !== "BR") return { node, offset: Number(atEnd), box: node };
 					const position = Array.prototype.indexOf.call(node.parentNode.childNodes, node);
 					return { node: node.parentNode, offset: position + Number(atEnd) };
 				};
@@ -1745,20 +1803,130 @@ window.__ModuleLoader__.load({
 			return nextRun;
 		}
 
+		// [agyp-port] LaTeX 公式支持（墨览新增）：识别 $...$ / \(...\) 与 $$...$$ / \[...\]，
+		// 渲染为 MathML（AgyPreviewEngine.latexToMathML，由页内 agyp-tex.js 提供；失败时回退原始 TeX）。
+		// 公式在阅读层是「原子节点」：占一段原文位置，点击/选区映射仍指向完整源码，复制仍得到原始 TeX。
+		function agypReadMath(text) {
+			const out = [];
+			const backticks = readingBackticks(text);
+			for (let i = 0; i < text.length;) {
+				const ch = text[i];
+				if (ch === "\\") {
+					const next = text[i + 1];
+					if (next === "(" || next === "[") {
+						const display = next === "[";
+						const closeSeq = display ? "\\]" : "\\)";
+						const end = text.indexOf(closeSeq, i + 2);
+						if (end > i + 2) {
+							out.push({ start: i, end: end + 2, tex: text.slice(i + 2, end), display });
+							i = end + 2;
+							continue;
+						}
+					}
+					i += 2;
+					continue;
+				}
+				if (ch === "`") {
+					const close = backticks.get(i);
+					if (close != null) {
+						i = close;
+						while (text[i + 1] === "`") i++;
+						i++;
+						continue;
+					}
+					i++;
+					continue;
+				}
+				if (ch === "$") {
+					const display = text[i + 1] === "$";
+					if (display) {
+						const close = text.indexOf("$$", i + 2);
+						if (close >= i + 2) {
+							out.push({ start: i, end: close + 2, tex: text.slice(i + 2, close), display: true });
+							i = close + 2;
+							continue;
+						}
+						i += 2;
+						continue;
+					}
+					const next = text[i + 1];
+					if (next === undefined || /\s/.test(next) || next === "$") {
+						i++;
+						continue;
+					}
+					let found = -1;
+					for (let j = i + 1; j < text.length; j++) {
+						if (text[j] === "\\") {
+							j++;
+							continue;
+						}
+						if (text[j] !== "$") continue;
+						if (text[j + 1] === "$") {
+							j++;
+							continue;
+						}
+						// 闭合 $ 前不能是空白、后不能紧跟数字（货币 $5 and $10 的启发式）
+						if (!/\s/.test(text[j - 1] || "") && !/[0-9]/.test(text[j + 1] || "")) {
+							found = j;
+							break;
+						}
+					}
+					if (found > i + 1) {
+						out.push({ start: i, end: found + 1, tex: text.slice(i + 1, found), display: false });
+						i = found + 1;
+						continue;
+					}
+					i++;
+					continue;
+				}
+				i++;
+			}
+			return out;
+		}
+
+		function agypRenderMathInto(box, tex, display) {
+			let mathml = "";
+			try {
+				const engine = globalThis.AgyPreviewEngine;
+				const res = engine && typeof engine.latexToMathML === "function" ? engine.latexToMathML(tex, display) : null;
+				if (res && res.ok && res.mathml) mathml = res.mathml;
+			} catch (err) {
+				mathml = "";
+			}
+			box.dataset.clTex = tex;
+			box.title = "LaTeX 公式（点工具栏 </> 切到源码模式编辑）";
+			if (mathml) {
+				box.innerHTML = mathml;
+				return;
+			}
+			box.classList.add("dsh-cl-reading-math-raw");
+			box.textContent = display ? "$$" + tex + "$$" : "$" + tex + "$";
+		}
+
 		function readingInlineTokens(text, allowLinks) {
 			const links = allowLinks ? new Map(Array.from(scanMarkdownLinks(text), link => [link.start, link])) : new Map();
+			const maths = allowLinks ? new Map(agypReadMath(text).map(math => [math.start, math])) : new Map();
 			const backticks = readingBackticks(text);
 			const tokens = [];
 			const marker = /[\\`*_~]/g;
 			let linkIndex = 0;
+			let mathIndex = 0;
 			const linkStarts = [...links.keys()];
+			const mathStarts = [...maths.keys()];
 			for (let offset = 0; offset < text.length;) {
 				while (linkStarts[linkIndex] < offset) linkIndex++;
+				while (mathStarts[mathIndex] < offset) mathIndex++;
 				marker.lastIndex = offset;
 				const nextMarker = marker.exec(text)?.index ?? text.length;
-				const start = Math.min(nextMarker, linkStarts[linkIndex] ?? text.length);
+				const start = Math.min(nextMarker, linkStarts[linkIndex] ?? text.length, mathStarts[mathIndex] ?? text.length);
 				if (start > offset) tokens.push({ type: "text", start: offset, end: start });
 				if (start === text.length) break;
+				const math = maths.get(start);
+				if (math) {
+					tokens.push({ type: "math", start, end: math.end, tex: math.tex, display: math.display });
+					offset = math.end;
+					continue;
+				}
 				const link = links.get(start);
 				if (link) {
 					tokens.push({ type: link.image ? "text" : "link", ...link });
@@ -1851,6 +2019,11 @@ window.__ModuleLoader__.load({
 					element.dataset.clLinkLabel = token.label;
 					element.dataset.clLinkUrl = token.url;
 					appendReadingInline(element, token.label, base + start + 1, false);
+					current.append(element);
+				} else if (type === "math") {
+					const element = readingAtomic("span", base + start, base + end);
+					element.className = "dsh-cl-reading-math" + (token.display ? " dsh-cl-reading-math-block" : "");
+					agypRenderMathInto(element, token.tex, token.display);
 					current.append(element);
 				} else if (type === "code") {
 					const element = readingElement("code", base + start, base + end);
@@ -2122,6 +2295,31 @@ window.__ModuleLoader__.load({
 			return element;
 		}
 
+		// [agyp-port] 块级公式：$$ ... $$（同一行单行或跨多行）。返回覆盖的原文区间与 TeX。
+		function agypBlockMath(lines, index) {
+			const line = lines[index];
+			const m = /^ {0,3}\$\$(.*)$/.exec(line.text);
+			if (!m) return null;
+			const rest = m[1];
+			const closeSame = rest.indexOf("$$");
+			if (closeSame !== -1 && rest.slice(closeSame + 2).trim() === "") {
+				return { start: line.start, end: line.end, tex: rest.slice(0, closeSame).trim(), next: index + 1 };
+			}
+			const parts = [];
+			if (rest.trim()) parts.push(rest);
+			for (let j = index + 1; j < lines.length; j++) {
+				const t = lines[j].text;
+				const pos = t.lastIndexOf("$$");
+				if (pos !== -1 && t.slice(pos + 2).trim() === "") {
+					const before = t.slice(0, pos);
+					if (before.trim()) parts.push(before);
+					return { start: line.start, end: lines[j].end, tex: parts.join("\n").trim(), next: j + 1 };
+				}
+				parts.push(t);
+			}
+			return null;
+		}
+
 		function appendReadingBlocks(parent, lines, depth = 0) {
 			if (depth >= 20) {
 				appendReadingLines(parent, lines);
@@ -2134,10 +2332,17 @@ window.__ModuleLoader__.load({
 				const line = lines[index];
 				const code = codeBlocks.get(index);
 				const kind = readingBlockKind(line.text);
+				const blockMath = kind !== "blank" && !code ? agypBlockMath(lines, index) : null;
 				if (code) {
 					const lang = code.lang || guessLang(lines.slice(index + 1, code.end).map(part => part.text).join("\n"));
 					appendReadingCode(parent, lines, { ...code, lang });
 					index = code.end + 1;
+				} else if (blockMath) {
+					const box = readingAtomic("div", blockMath.start, blockMath.end);
+					box.className = "dsh-cl-reading-math dsh-cl-reading-math-block";
+					agypRenderMathInto(box, blockMath.tex, true);
+					parent.append(box);
+					index = blockMath.next;
 				} else if (kind === "blank") {
 					parent.append(readingEmptyLine("div", line, "dsh-cl-reading-blank"));
 					index++;
@@ -2638,10 +2843,10 @@ window.__ModuleLoader__.load({
 				.dsh-cl-reading[hidden], .dsh-cl-reading-caret[hidden] { display:none!important }
 				.dsh-cl-reading { position:relative; padding:var(--cl-reading-padding,0); }
 				.dsh-cl-reading-on { position:relative; overflow:clip }
-				.dsh-cl-reading-on > [data-composer-input] { position:absolute!important; inset:0 0 auto!important; width:100%!important; max-height:100%!important; overflow:clip!important; opacity:0!important; pointer-events:none!important; }
+				.dsh-cl-reading-on > [data-lexical-editor="true"][contenteditable="true"] { position:absolute!important; inset:0 0 auto!important; width:100%!important; max-height:100%!important; overflow:clip!important; opacity:0!important; pointer-events:none!important; }
 				.dsh-cl-reading-on > .dsh-cl-live, .dsh-cl-reading-on > .dsh-cl-sentinel { visibility:hidden }
-				.dsh-cl-live:has(~ [data-composer-input]:is(.dsh-cl-composing,.dsh-cl-native)) { visibility:hidden }
-				.dsh-cl-reading-on > :is([data-composer-input], .dsh-cl-live) { translate:var(--cl-input-x,0px) var(--cl-input-y,0px); }
+				.dsh-cl-live:has(~ [data-lexical-editor="true"][contenteditable="true"]:is(.dsh-cl-composing,.dsh-cl-native)) { visibility:hidden }
+				.dsh-cl-reading-on > :is([data-lexical-editor="true"][contenteditable="true"], .dsh-cl-live) { translate:var(--cl-input-x,0px) var(--cl-input-y,0px); }
 				.dsh-cl-reading ::highlight(dsh-cl-composition) { text-decoration:underline; }
 				.dsh-cl-reading-caret { position:absolute; pointer-events:none; width:1.5px; background:var(--dsh-cl-ink,currentColor); z-index:2; }
 				.dsh-cl-link-editor {
@@ -2738,6 +2943,16 @@ window.__ModuleLoader__.load({
 				const rect = chip.firstElementChild.getBoundingClientRect();
 				return readingSourceOffset(view, chip, x >= rect.left + rect.width / 2);
 			}
+			// [agyp-port] 公式是原子节点：MathML 内部的文本没有原文区间映射，命中公式时
+			// 按左右半区落到原文区间的两端（与 readingPointForOffset 对原子节点的处理一致）。
+			const math = target?.closest(".dsh-cl-reading-math");
+			if (math && view.contains(math)) {
+				const mathRange = readRange(math);
+				if (mathRange) {
+					const rect = math.getBoundingClientRect();
+					return x > rect.left + rect.width / 2 ? mathRange.end : mathRange.start;
+				}
+			}
 			const range = document.caretRangeFromPoint?.(x, y);
 			const line = target?.closest(READING_CARET_LINE);
 			if (line && view.contains(line) && (!range || !line.contains(range.startContainer))) return readRange(line).start;
@@ -2775,7 +2990,7 @@ window.__ModuleLoader__.load({
 				view.__token = null;
 			}
 			let point = readingPointForOffset(view, pos);
-			if (point && readingSourceOffset(view, point.node, point.offset) !== pos) {
+			if (point && !agypAtomicPoint(point) && readingSourceOffset(view, point.node, point.offset) !== pos) {
 				// 在隐藏的星号、反引号或网址中打字时，只展开包含光标的那一个行内元素。
 				let formatted;
 				for (const el of view.querySelectorAll("strong,em,del,:not(pre) > code[data-cl-start],[data-cl-link-start]")) {
@@ -2800,7 +3015,14 @@ window.__ModuleLoader__.load({
 				const r = point.box.getBoundingClientRect();
 				return new DOMRect(point.offset ? r.right : r.left, r.top, 0, r.height);
 			}
-			if (point.box) return point.box.getBoundingClientRect();
+			if (point.box) {
+				// [agyp-port] 原子节点按 offset 取左端/右端
+				if (agypAtomicPoint(point)) {
+					const r = point.box.getBoundingClientRect();
+					return new DOMRect(point.offset ? r.right : r.left, r.top, 0, r.height);
+				}
+				return point.box.getBoundingClientRect();
+			}
 			const range = document.createRange();
 			range.setStart(point.node, point.offset);
 			range.collapse(true);
@@ -2842,6 +3064,9 @@ window.__ModuleLoader__.load({
 			caret.setAttribute("aria-hidden", "true");
 			caret.hidden = true;
 			input.before(view, caret);
+			// [agyp-port] 标记所属引擎实例，重新注入后据此丢弃上一个实例残留的视图/光标。
+			view.__agypOwner = AGYP_OWNER;
+			caret.__agypOwner = AGYP_OWNER;
 			card.__dshClReading = view;
 			card.__dshClReadCaret = caret;
 			const controls = "[data-cl-link-start],[data-cl-task-offset]";
@@ -2927,7 +3152,8 @@ window.__ModuleLoader__.load({
 		}
 
 		function hasReadingMarkup(src) {
-			return /(?:^[ \t]*(?:#{1,6}\s|>|[-+*]\s|\d+[.)]\s|[~`]{3}|[-*_]{3}|\|)|[*_`~\[])/m.test(src);
+			// [agyp-port] 加入公式触发：行首 $$ / 任意 $ / \( / \[
+			return /(?:^[ \t]*(?:#{1,6}\s|>|[-+*]\s|\d+[.)]\s|[~`]{3}|[-*_]{3}|\||\$\$)|[*_`~\[$]|\\[(\[])/m.test(src);
 		}
 
 		// 一枚引用只占一个原文位置。按原生节点定位，正文里粘贴的 U+FFFC 不是引用。
@@ -3008,12 +3234,32 @@ window.__ModuleLoader__.load({
 
 		function syncReading(card, input, composition) {
 			const src = composition?.src ?? card.__dshClSrc;
-			const epoch = card.__dshClReading;
-			if (epoch && epoch.__input !== input) {
+			// [agyp-port] 旧实例残留的视图/光标（无 owner 或 owner 不是本实例）直接清掉重建：
+			// 复用旧视图会让新实例重建文本节点后，绑定在旧视图上的命中测试/闭包全部失配。
+			let epoch = card.__dshClReading;
+			let readCaret = card.__dshClReadCaret;
+			if (epoch && (epoch.__input !== input || epoch.__agypOwner !== AGYP_OWNER)) {
 				hideReading(card);
 				epoch.remove();
-				card.__dshClReadCaret?.remove();
 				card.__dshClReading = null;
+				epoch = null;
+				if (readCaret) { readCaret.remove(); card.__dshClReadCaret = null; readCaret = null; }
+			}
+			if (readCaret && readCaret.__agypOwner !== AGYP_OWNER) {
+				readCaret.remove();
+				card.__dshClReadCaret = null;
+				readCaret = null;
+			}
+			if (readCaret && !epoch) {
+				readCaret.remove();
+				card.__dshClReadCaret = null;
+				readCaret = null;
+			}
+			if (epoch && !readCaret) {
+				hideReading(card);
+				epoch.remove();
+				card.__dshClReading = null;
+				epoch = null;
 			}
 			if (!src || !input.isContentEditable || !input.classList.contains(HOST)
 				|| (menuOpen(card) && !card.querySelector("[data-trigger-menu]")) || (input.dataset.phase && input.dataset.phase !== "plain")
@@ -3022,6 +3268,22 @@ window.__ModuleLoader__.load({
 			if (!refs) { hideReading(card); return; }
 			const view = card.__dshClReading || mountReading(card, input);
 			view.__input = input;
+			// [agyp-port] Antigravity 的 React/Lexical 在输入时会重排输入框容器并移走插件插入的
+			// 兄弟节点：阅读层/光标若被移出 DOM，就挂回编辑器前并重置为待重建状态（下面
+			// `if (view.hidden)` 分支会重新设置 padding 并加回 dsh-cl-reading-on）。
+			const readingHost = input.parentElement;
+			if (readingHost) {
+				const caretEl = card.__dshClReadCaret;
+				if (view.parentElement !== readingHost) {
+					hideReading(card);
+					if (caretEl) input.before(view, caretEl);
+					else input.before(view);
+					view.__input = input;
+					view.__point = null;
+				} else if (caretEl && caretEl.parentElement !== readingHost) {
+					readingHost.insertBefore(caretEl, view.nextSibling);
+				}
+			}
 			if (!refreshReading(view, src, refs)) { hideReading(card); return; }
 			const focused = document.activeElement === input;
 			let pos = composition ? composition.focus : card.__dshClCaret;
@@ -3058,7 +3320,7 @@ window.__ModuleLoader__.load({
 				clearReadingSelection(view);
 				if (focused) {
 					point = pos != null && editableReadingPoint(view, src, pos);
-					if (!point || readingSourceOffset(view, point.node, point.offset) !== pos) { hideReading(card); return; }
+					if (!point || (!agypAtomicPoint(point) && readingSourceOffset(view, point.node, point.offset) !== pos)) { hideReading(card); return; }
 				}
 			}
 			if (view.hidden) {
@@ -4275,8 +4537,27 @@ window.__ModuleLoader__.load({
 						if (card.__dshClFloat) { card.__dshClFloat.remove(); card.__dshClFloat = null; }
 						card.removeAttribute(READY_KEY);
 						hideReading(card);
+						// [agyp-port] 卸载时清掉阅读层/光标引用与逐实例状态：否则重新注入/重新启用后
+						// 新引擎实例会把旧视图当成自己的复用（旧监听器 + 旧 WeakMap），阅读层命中
+						// 测试全部失效，点字无法定位光标、Backspace 删不掉内容。
 						card.__dshClReading?.remove();
 						card.__dshClReadCaret?.remove();
+						card.__dshClReading = null;
+						card.__dshClReadCaret = null;
+						card.__dshClSrc = "";
+						card.__dshClCaret = null;
+						card.__dshClRenderSig = "";
+						delete card.__dshClRowCache;
+						card.__dshClComposing = null;
+						card.__dshClWritingEdit = false;
+						card.__dshClReadingDelete = null;
+						card.__dshClFocus = null;
+						card.__dshClArrowX = null;
+						card.__dshClSrcMode = false;
+						card.__dshClDegraded = false;
+						card.__dshClFontKey = "";
+						card.__dshClFontSig = "";
+						card.__dshClEditRevision = (card.__dshClEditRevision || 0) + 1;
 						card.__dshClLinkDialog?.close();
 						// v0.2.14：工具栏在 card 外（父容器内），先引用/父容器找，找不到再全局兜底
 						const tb = card.__dshClToolbar || (card.parentElement && card.parentElement.querySelector("." + TOOLBAR));

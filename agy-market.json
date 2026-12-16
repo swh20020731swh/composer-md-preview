@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "pluginRoot": ".",
+  "categories": [
+    "productivity",
+    "ui-themes",
+    "developer-tools"
+  ],
+  "tags": [
+    "markdown",
+    "latex",
+    "mathml",
+    "preview",
+    "composer",
+    "input-box",
+    "cdp",
+    "sidecar",
+    "clipboard"
+  ],
+  "platforms": [
+    "win32",
+    "darwin",
+    "linux"
+  ]
+}

@@ -1,4 +1,5 @@
 node_modules/
-e2e/cookie-*.txt
-e2e/report-last-*.json
-e2e/fail-*.png
+tests/harness/bundle.js
+tests/harness/shot-*.png
+.DS_Store
+Thumbs.db

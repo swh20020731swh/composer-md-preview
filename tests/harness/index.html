@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>墨览 · 模拟 Antigravity 输入框测试台</title>
+<style>
+  /* 模拟 Antigravity（Electron 内的本地 Web 应用）浅色主题的 DOM 结构与主题变量 */
+  :root {
+    --background: #FFFFFF; --foreground: #0A0A0C;
+    --color-foreground: #0A0A0C; --color-background: #FFFFFF;
+    --color-muted-foreground: #71717A; --muted-foreground: #71717A;
+    --link: #1d588e; --color-link: #1d588e; --primary: #2F75C3;
+    --card: #FFFFFF; --color-card: #FFFFFF;
+    --color-secondary: rgb(10 10 12 / 0.06); --secondary: rgb(10 10 12 / 0.06);
+    --border: rgb(10 10 12 / 0.06); --color-border: rgb(10 10 12 / 0.06);
+    --editor-code-block-background: rgb(10 10 12 / 0.06);
+    --editor-selection-background: rgba(47 117 195 / 0.34);
+    --color-selection-background: rgba(47 117 195 / 0.34);
+    --success: #58983f; --warning: #ac830b; --color-error: #f05151;
+    --page-bg: #FFFFFF; --page-fg: #0A0A0C; --card-border: rgba(10, 10, 12, 0.07);
+    --card-bg: #FFFFFF; --msg-bg: rgba(10, 10, 12, 0.04);
+  }
+  html[data-theme="dark"] {
+    --color-foreground: #FAFAFA; --color-background: #0A0A0C;
+    --foreground: #FAFAFA; --background: #0A0A0C;
+    --color-muted-foreground: #A1A1AA; --muted-foreground: #A1A1AA;
+    --link: #7cb7ff; --color-link: #7cb7ff; --primary: #4b8fdb;
+    --card: #18181B; --color-card: #18181B;
+    --color-secondary: rgba(255, 255, 255, 0.08); --secondary: rgba(255, 255, 255, 0.08);
+    --border: rgba(255, 255, 255, 0.10); --color-border: rgba(255, 255, 255, 0.10);
+    --editor-code-block-background: rgba(255, 255, 255, 0.07);
+    --editor-selection-background: rgba(90, 150, 230, 0.36);
+    --color-selection-background: rgba(90, 150, 230, 0.36);
+    --page-bg: #0A0A0C; --page-fg: #FAFAFA; --card-border: rgba(255, 255, 255, 0.10);
+    --card-bg: #18181B; --msg-bg: rgba(255, 255, 255, 0.05);
+  }
+  html, body { margin: 0; height: 100%; background: var(--page-bg); color: var(--page-fg);
+    font: 14px/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Microsoft YaHei", sans-serif; }
+  .chat { max-width: 760px; margin: 0 auto; padding: 24px 16px 200px; }
+  .msg { background: var(--msg-bg); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; margin: 10px 0; font-size: 13px; }
+  .msg .hint { color: var(--color-muted-foreground); font-size: 12px; }
+  #themeToggle { position: fixed; top: 10px; right: 12px; z-index: 10; font: 12px/1 inherit; padding: 6px 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--card); color: var(--color-muted-foreground); cursor: pointer; }
+  .composer-wrap { position: fixed; left: 0; right: 0; bottom: 18px; display: flex; justify-content: center; pointer-events: none; }
+
+  /* 外层壳：.surface-composer（Antigravity 的 #antigravity.agentSidePanelInputBox） */
+  .surface-composer { pointer-events: auto; position: relative; display: flex; flex-direction: column; width: 766px; max-width: calc(100vw - 32px);
+    padding: 1px; border-radius: 16px; background: var(--card-border); }
+  /* 输入卡：.surface-composer-card */
+  .surface-composer-card { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 0; padding: 4px; border-radius: 15px;
+    background: var(--card-bg); color: var(--color-foreground);
+    box-shadow: 0 0 0 0.5px var(--card-border), 0 2px 6px -1px rgba(0, 0, 0, 0.04); }
+  .w-full { width: 100%; }
+  .relative { position: relative; }
+  /* 真实 Antigravity 编辑器：max-h-[300px] overflow-y-auto p-2 leading-6，14px/24px */
+  #mock-editor { display: block; box-sizing: border-box; max-height: 300px; overflow-x: hidden; overflow-y: auto; cursor: text;
+    padding: 8px; outline: none; font: 14px/24px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    white-space: pre-wrap; word-break: break-word; color: var(--color-foreground); caret-color: var(--color-foreground); }
+  #mock-editor p { margin: 0; min-height: 24px; }
+  .placeholder { pointer-events: none; position: absolute; left: 8px; right: 8px; top: 8px; z-index: 0; margin: 0; color: var(--color-muted-foreground); font-size: 14px; line-height: 24px; }
+  .placeholder[hidden] { display: none; }
+  .agy-composer-footer { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 2px 8px; height: 34px; box-sizing: border-box;
+    color: var(--color-muted-foreground); font-size: 12px; }
+  .send { background: var(--primary); color: #fff; border: 0; border-radius: 10px; padding: 5px 12px; font-size: 12px; }
+</style>
+</head>
+<body class="theme-standalone theme-light">
+  <button id="themeToggle" type="button">切换深色/浅色</button>
+  <div class="chat">
+    <div class="msg">模拟对话区：下面固定的是仿 Antigravity 结构的输入卡（.surface-composer-card &gt; … &gt; Lexical contenteditable）。<div class="hint">输入 Markdown / LaTeX 公式 / 代码块，排版应直接出现在输入框里；工具栏在输入卡上方。</div></div>
+  </div>
+  <div class="composer-wrap">
+    <div id="antigravity.agentSidePanelInputBox" class="surface-composer">
+      <div class="surface-composer-card" data-chat-mention-drop-target>
+        <div class="relative w-full">
+          <div class="w-full">
+            <div class="relative w-full">
+              <div class="relative w-full">
+                <div id="mock-editor" contenteditable="true" role="combobox" aria-label="Message input" data-lexical-editor="true"></div>
+                <p class="placeholder" data-lexical-placeholder="true">Ask anything</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="agy-composer-footer" data-agent-composer-root>
+          <span>Gemini · 模拟输入框</span>
+          <button class="send" type="button">发送</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---- 模拟 Antigravity 的 Lexical 编辑器：文本以 <p><span data-lexical-text>…</span><br>…</p> 形态存在 ----
+    (function () {
+      var editor = document.getElementById("mock-editor");
+      var placeholder = document.querySelector("[data-lexical-placeholder]");
+      var listeners = [];
+      var json = { root: { type: "root", children: [] } };
+
+      function syncJson() {
+        var txt = editor.innerText || "";
+        placeholder.hidden = txt.trim().length > 0;
+        json = { root: { type: "root", children: txt.split("\n").map(function (line) {
+          return { type: "paragraph", children: [{ type: "text", text: line }] };
+        }) } };
+      }
+      function notify() {
+        syncJson();
+        listeners.slice().forEach(function (cb) { try { cb({ editorState: {} }); } catch (e) {} });
+      }
+      editor.__lexicalEditor = {
+        getEditorState: function () { return { toJSON: function () { return json; } }; },
+        registerUpdateListener: function (cb) {
+          listeners.push(cb);
+          return function () { var i = listeners.indexOf(cb); if (i >= 0) listeners.splice(i, 1); };
+        }
+      };
+      editor.addEventListener("input", notify);
+
+      // 以 Lexical 的常见 DOM 形态写入内容：默认 mode="br"（单 <p> + <br> 分行，输入框实时输入形态）；
+      // mode="p" 时每个段落一个 <p>（粘贴/恢复草稿形态）。
+      window.__mockSetText = function (md, mode) {
+        var text = String(md == null ? "" : md).replace(/\r\n?/g, "\n");
+        var frag = document.createDocumentFragment();
+        var lines = text.split("\n");
+        function span(line) { var s = document.createElement("span"); s.setAttribute("data-lexical-text", "true"); s.textContent = line; return s; }
+        if (text === "") {
+          var p0 = document.createElement("p"); p0.appendChild(document.createElement("br")); frag.appendChild(p0);
+        } else if (mode === "p") {
+          lines.forEach(function (line) { var p = document.createElement("p"); if (line) p.appendChild(span(line)); else p.appendChild(document.createElement("br")); frag.appendChild(p); });
+        } else {
+          var p = document.createElement("p");
+          lines.forEach(function (line, i) {
+            if (i) p.appendChild(document.createElement("br"));
+            if (line) p.appendChild(span(line));
+            else if (i === lines.length - 1 || i === 0) { /* 空行由相邻 br 表达 */ }
+          });
+          if (!p.firstChild) p.appendChild(document.createElement("br"));
+          frag.appendChild(p);
+        }
+        editor.replaceChildren(frag);
+        notify();
+        return editor.innerText.length;
+      };
+
+      window.__mockListeners = function () { return listeners.length; };
+      window.__mockSetText(window.__INITIAL_MD || "质能方程 $E=mc^2$ 与 **加粗** 测试");
+
+      document.getElementById("themeToggle").addEventListener("click", function () {
+        var html = document.documentElement;
+        var dark = html.getAttribute("data-theme") !== "dark";
+        if (dark) { html.setAttribute("data-theme", "dark"); document.body.classList.remove("theme-light"); document.body.classList.add("theme-dark"); }
+        else { html.removeAttribute("data-theme"); document.body.classList.add("theme-light"); document.body.classList.remove("theme-dark"); }
+      });
+    })();
+  </script>
+  <script src="./bundle.js"></script>
+</body>
+</html>
