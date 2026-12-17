@@ -26,3 +26,10 @@ per-page WebSocket session, `addScriptToEvaluateOnNewDocument` +
 
 The MIT license text for this fork and its upstream copyright notices is in
 [`LICENSE`](LICENSE).
+
+The Claude Code Mod's offline vector math typesetting bundles
+[MathJax](https://www.mathjax.org/) 3.2.2 (TeX input + SVG output, Apache-2.0,
+Copyright MathJax Consortium) under `hooks/mathjax/`, generated with esbuild
+from the `mathjax-full` npm package; see
+[`hooks/MATHJAX-LICENSE.txt`](hooks/MATHJAX-LICENSE.txt) for the verbatim
+Apache-2.0 license text.

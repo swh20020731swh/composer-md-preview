@@ -1,0 +1,13 @@
+{
+  "name": "composer-md-preview",
+  "description": "墨览 · Claude Code 输入框上方 Markdown/LaTeX 实时预览 Mod",
+  "owner": {
+    "name": "composer-md-preview contributors"
+  },
+  "plugins": [
+    {
+      "name": "composer-md-preview",
+      "source": "./"
+    }
+  ]
+}

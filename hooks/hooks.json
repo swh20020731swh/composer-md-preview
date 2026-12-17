@@ -1,0 +1,4 @@
+{
+  "description": "墨览 · 输入框上方 Markdown/LaTeX 实时预览（Claude Code Mods）",
+  "modules": ["./register.tsx"]
+}

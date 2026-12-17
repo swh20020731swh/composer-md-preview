@@ -1,0 +1,18 @@
+{
+  "name": "composer-md-preview",
+  "version": "0.4.0",
+  "description": "墨览 · Claude Code 输入框上方 Markdown/LaTeX 实时预览（矢量公式排版）",
+  "author": {
+    "name": "composer-md-preview contributors"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/swh20020731swh/composer-md-preview",
+  "keywords": [
+    "markdown",
+    "latex",
+    "mathml",
+    "preview",
+    "composer",
+    "claude-code-mod"
+  ]
+}

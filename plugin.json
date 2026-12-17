@@ -1,7 +1,7 @@
 {
   "name": "composer-md-preview",
   "displayName": "墨览 · 输入框 Markdown/LaTeX 实时排版",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "墨览（composer-md-preview）：复用并改造 dsh-composer-live（MIT），把 Antigravity 的聊天输入框变成边打边排版的所见即所得编辑器——Markdown 标题、粗体/斜体、列表、任务框、表格、引用、代码高亮、链接直接呈现在输入框里，LaTeX 公式（$...$ / $$...$$ / \\(...\\) / \\[...\\]，离线转 MathML）实时渲染；输入框上方有格式工具栏与 </> 源码模式。原生 Lexical 编辑器仍持有源码与选区，选中内容复制得到的始终是原始 Markdown，公式保持 $...$ / $$...$$ 原样不散架。纯 Sidecar + 本机 CDP 注入，零 app.asar 侵入，无第三方 npm 依赖。",
   "logo": "assets/logo.svg",
   "author": {
