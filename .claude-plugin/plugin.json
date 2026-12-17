@@ -1,7 +1,7 @@
 {
   "name": "composer-md-preview",
-  "version": "0.4.0",
-  "description": "墨览 · Claude Code 输入框上方 Markdown/LaTeX 实时预览（矢量公式排版）",
+  "version": "0.4.1",
+  "description": "Claude Code 输入框上方 Markdown/LaTeX 实时预览（矢量公式排版）",
   "author": {
     "name": "composer-md-preview contributors"
   },
@@ -13,6 +13,10 @@
     "mathml",
     "preview",
     "composer",
-    "claude-code-mod"
+    "claude-code-mod",
+    "claude",
+    "claude-code",
+    "mathjax",
+    "svg"
   ]
 }

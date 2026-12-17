@@ -15,7 +15,10 @@
     "input-box",
     "cdp",
     "sidecar",
-    "clipboard"
+    "clipboard",
+    "claude",
+    "claude-code",
+    "claude-code-mod"
   ],
   "platforms": [
     "win32",

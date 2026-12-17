@@ -98,7 +98,7 @@ for (const sess of inj.sessions.values()) {
   const out = await evalp(EXPR);
 
   if (TYPE_TEST && out && out.injected && out.inputTextLength === 0) {
-    const sample = "墨览测试 $E=mc^2$ **加粗**";
+    const sample = "预览测试 $E=mc^2$ **加粗**";
     const focused = await evalp(`(function(){ var i = document.querySelector('.surface-composer-card [data-lexical-editor="true"][contenteditable="true"]'); if (!i) return false; i.focus(); return document.activeElement === i; })()`);
     await send("Input.insertText", { text: sample });
     await sleep(1200);

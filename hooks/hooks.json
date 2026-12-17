@@ -1,4 +1,6 @@
 {
-  "description": "墨览 · 输入框上方 Markdown/LaTeX 实时预览（Claude Code Mods）",
-  "modules": ["./register.tsx"]
+  "description": "Claude Code 输入框上方 Markdown/LaTeX 实时预览（Mods）",
+  "modules": [
+    "./register.tsx"
+  ]
 }

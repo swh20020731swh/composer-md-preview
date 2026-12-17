@@ -1,4 +1,4 @@
-// 墨览 · Claude Code Mod 纯函数预览层
+// Claude Code Mod 纯函数预览层
 //
 // 把输入框草稿中的 Markdown 原样交给 Claude Code 的 Markdown 元素渲染，同时把
 // $...$ / $$...$$ / \(...\) / \[...\] 公式经离线 TeX→MathML 引擎转成 Unicode

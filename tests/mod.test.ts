@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import { buildPreview, texToUnicode } from '../hooks/preview.mjs'
 import { layoutTypesetPreview } from '../hooks/typeset.mjs'
 
-const DEMO_DRAFT = `# 墨览 · 实时预览示例
+const DEMO_DRAFT = `# Markdown/LaTeX 预览示例
 
 - **加粗**、*斜体*、~~删除线~~、\`行内代码\`
 - 行内公式：$E = mc^2$ 和分式 $\\frac{a+b}{2x}$
@@ -113,7 +113,7 @@ test('layoutTypesetPreview typesets formulas as self-contained MathJax SVG', () 
   const svgs = result!.parts.filter(part => part.type === 'svg') as any[]
   const markdown = result!.parts.filter(part => part.type === 'markdown') as any[]
   expect(svgs.length).toBeGreaterThanOrEqual(3)
-  expect(markdown.map(part => part.text).join('\n')).toContain('# 墨览 · 实时预览示例')
+  expect(markdown.map(part => part.text).join('\n')).toContain('# Markdown/LaTeX 预览示例')
   expect(markdown.map(part => part.text).join('\n')).toContain('> 块级公式：')
 
   const sources = svgs.map(part => part.source).join('\n')
@@ -223,7 +223,7 @@ test('AbovePrompt shows the live preview on every surface', async ($, on) => {
       expect((svgs[0] as any).props.alt).toContain('x²+1/2')
       expect((svgs[0] as any).props.width).toBeGreaterThan(200)
     }
-    expect(await ui.find({ type: 'Text', text: /墨览 · 实时预览/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /Markdown\/LaTeX 预览/ })).toBeTruthy()
     await ui.unmount()
   }
 })
@@ -242,7 +242,7 @@ test('AbovePrompt stays out of the way for plain drafts and surveys', async ($, 
     props: BAND,
   })
   expect(await plain.find({ type: 'Markdown' })).toBeUndefined()
-  expect(await plain.find({ type: 'Text', text: /墨览/ })).toBeUndefined()
+  expect(await plain.find({ type: 'Text', text: /Markdown\/LaTeX 预览/ })).toBeUndefined()
   await plain.unmount()
 
   text = '## 标题\n\n**粗体**'
@@ -333,7 +333,7 @@ test('/md-preview demo fills a sample draft with bold and formulas', async ($, o
   })
   const markdowns = await ui.findAll({ type: 'Markdown' })
   const markdownText = markdowns.map((item: any) => item.text).join('\n')
-  expect(markdownText).toContain('# 墨览 · 实时预览示例')
+  expect(markdownText).toContain('# Markdown/LaTeX 预览示例')
   expect(markdownText).toContain('> 块级公式：')
 
   const svgs = await ui.findAll({ type: 'Svg' })

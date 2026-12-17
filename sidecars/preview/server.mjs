@@ -1,5 +1,5 @@
 /**
- * 墨览（composer-md-preview）— Sidecar HTTP 服务 + CDP 注入守护入口
+ * composer-md-preview— Sidecar HTTP 服务 + CDP 注入守护入口
  * 零第三方依赖，纯 Node.js 原生 ESM 实现。
  */
 

@@ -1,4 +1,4 @@
-// 墨览 · 矢量排版层（Claude Code Mod）
+// 矢量排版层（Claude Code Mod）
 //
 // 输入框里的草稿含 LaTeX 公式时，把含公式的 Markdown 块交给离线 MathJax SVG
 // 输出排成真正的数学排版（分式上下堆叠、根号、上下标、矩阵、求和/积分上下限），

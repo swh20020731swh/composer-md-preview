@@ -1,7 +1,7 @@
-# 墨览 · 输入框 Markdown / LaTeX 实时排版（composer-md-preview）
+# Markdown / LaTeX 实时排版（composer-md-preview）
 
 Google Antigravity 的聊天输入框是 Lexical 纯文本编辑器——写 Markdown、LaTeX 公式、表格时只能看到源码。
-**墨览**是一个 Antigravity 插件（纯 Sidecar + 本机 CDP 注入，零 `app.asar` 侵入、零第三方 npm 依赖）。
+**composer-md-preview** 是一个 Antigravity + Claude Code 的 Markdown/LaTeX 实时排版插件（纯 Sidecar + 本机 CDP 注入，零 `app.asar` 侵入、零第三方 npm 依赖）。
 
 v0.2.0 起，旧版「输入框上方的预览浮层 + 标签页」整套界面被替换为 **复用并改造 [dsh-composer-live](https://github.com/zeusxx/dsh-composer-live)（MIT）的输入框内实时排版引擎**：不再有浮窗，排版结果直接出现在输入框里，输入框上方只有一条紧凑的格式工具栏，外观与 Antigravity 原生卡片浑然一体。
 
@@ -9,9 +9,9 @@ v0.2.0 起，旧版「输入框上方的预览浮层 + 标签页」整套界面�
 >
 > **分支来源与版权**：本仓库是 [zeusxx/dsh-composer-live](https://github.com/zeusxx/dsh-composer-live)（v0.6.9，MIT）的 Antigravity 移植分支（GitHub fork，保留上游提交历史）；CDP 注入骨架参考 [A16Nights/antigravity-azure-drop](https://github.com/A16Nights/antigravity-azure-drop)（MIT）。上游与第三方的版权声明、许可证全文见 [LICENSE](LICENSE)、[NOTICE.md](NOTICE.md) 与 [vendor/dsh-composer-live/LICENSE](vendor/dsh-composer-live/LICENSE)。
 >
-> **Antigravity 版（v0.3.0）**：新增持久化安装与登录自修复脚本 `scripts/install-persist.ps1`（详见[持久化安装与自修复](#持久化安装与自修复window推荐)），修复插件被宿主清理或因配置缺失丢失的问题。
+> **Antigravity 版（v0.3.1）**：新增持久化安装与登录自修复脚本 `scripts/install-persist.ps1`（详见[持久化安装与自修复](#持久化安装与自修复window推荐)），修复插件被宿主清理或因配置缺失丢失的问题。
 >
-> **Claude Code Mod 版（v0.4.0）**：同一仓库同时是一个 Claude Code Mods 插件（`.claude-plugin/plugin.json` + `hooks/register.tsx`），在 Claude Code 输入框**上方**实时预览草稿的 Markdown/LaTeX 排版，不修改输入框本身。含公式的块在 Desktop / VS Code / 移动端用离线 MathJax 排成真正的矢量公式（分式上下堆叠、根号、上下标、矩阵、求和/积分上下限），终端无 `Svg` 元素时回退为 Unicode 数学文本。见[下方说明](#claude-code-mod输入框上方实时预览)。
+> **Claude Code Mod 版（v0.4.1）**：同一仓库同时是一个 Claude Code Mods 插件（`.claude-plugin/plugin.json` + `hooks/register.tsx`），在 Claude Code 输入框**上方**实时预览草稿的 Markdown/LaTeX 排版，不修改输入框本身。含公式的块在 Desktop / VS Code / 移动端用离线 MathJax 排成真正的矢量公式（分式上下堆叠、根号、上下标、矩阵、求和/积分上下限），终端无 `Svg` 元素时回退为 Unicode 数学文本。见[下方说明](#claude-code-mod输入框上方实时预览)。
 
 ## 截图
 
@@ -67,7 +67,7 @@ v0.2.0 起，旧版「输入框上方的预览浮层 + 标签页」整套界面�
 
    从快捷方式启动的话，在快捷方式「目标」末尾加上 `--remote-debugging-port=0`。Antigravity 会把端口写入 `%APPDATA%\Antigravity\DevToolsActivePort`，插件靠它自动发现。
 
-3. 重启 Antigravity（或在窗口内 `Ctrl+R` 重载），在 **Plugins** 里启用「墨览 · 输入框 Markdown/LaTeX 实时排版」。Sidecar 自动启动（端口 `19897`，被占用时随机端口），连接主窗口并注入脚本；侧栏「墨览状态」可查看 CDP 连接状态、重新注入、启用/停用实时排版。
+3. 重启 Antigravity（或在窗口内 `Ctrl+R` 重载），在 **Plugins** 里启用「Markdown/LaTeX 实时预览」。Sidecar 自动启动（端口 `19897`，被占用时随机端口），连接主窗口并注入脚本；侧栏「Markdown/LaTeX 预览状态」可查看 CDP 连接状态、重新注入、启用/停用实时排版。
 
 > 开发时也可以不安装：`node sidecars/preview/server.mjs` 会自动发现正在运行的 Antigravity（需带 `--remote-debugging-port=0`）并注入当前窗口；刷新页面或重启后失效。
 
@@ -83,7 +83,7 @@ Claude Code 官方文档明确「输入框是 Claude Code 自己的」，Mods �
 
   或在仓库目录本地开发加载：`claude --plugin-dir <本仓库路径>`；也可以把 `.claude-plugin/`、`hooks/`、`lib/agyp-tex.js` 复制到 `~/.claude/dev-mods/<会话id>/composer-md-preview/` 利用热重载（当前 Desktop 会话的 dev-mods 目录已放入一份副本）。在 Desktop 应用的 Code 标签页中，安装入口为输入框 `+` → Plugins → Add marketplace 填 `swh20020731swh/composer-md-preview` → Add plugin。
 
-- **使用**：在 Claude Code 输入框里输入带 Markdown 或 LaTeX **源码标记**的草稿（例如 `**加粗**`、`# 标题`、`$E=mc^2$`），输入框上方立即出现「墨览 · 实时预览」面板。不含公式的普通 Markdown 块（标题、粗体/斜体、删除线、行内代码、列表、引用、代码块、表格、链接）仍交给 Claude Code 的 `Markdown` 元素排版；**含公式的块**（段落里的行内公式、标题/列表/引用/表格里的公式、`$$...$$` 块级公式）在 `desktop` / `vscode` / `mobile` 上交给离线 **MathJax 3.2.2 SVG** 排版后由 `Svg` 元素绘制成真正的数学排版：分式上下堆叠、根号、上下标、矩阵/`cases`/`aligned`、求和/积分上下限、重音与伸缩括号等，粗体/斜体/删除线/代码在含公式的块里同样保留。未知宏或 MathJax 无法解析的公式回退为 Unicode 数学文本。`terminal` 表面没有 `Svg` 元素，自动回退到 `lib/agyp-tex.js` 转出的 Unicode 数学文本预览（`x²`、`(a+b)/(2x)`、`√(x+1)`、`∑ᵢ₌₁ⁿ`、`(a  b; c  d)` 等）。代码围栏/行内代码里的 `$`、`$5 and $10` 货币写法、以及 `$...$` / `$$...$$` / `\(...\)` 这类纯省略号占位示例都不会被当成公式。
+- **使用**：在 Claude Code 输入框里输入带 Markdown 或 LaTeX **源码标记**的草稿（例如 `**加粗**`、`# 标题`、`$E=mc^2$`），输入框上方立即出现「Markdown/LaTeX 预览」面板。不含公式的普通 Markdown 块（标题、粗体/斜体、删除线、行内代码、列表、引用、代码块、表格、链接）仍交给 Claude Code 的 `Markdown` 元素排版；**含公式的块**（段落里的行内公式、标题/列表/引用/表格里的公式、`$$...$$` 块级公式）在 `desktop` / `vscode` / `mobile` 上交给离线 **MathJax 3.2.2 SVG** 排版后由 `Svg` 元素绘制成真正的数学排版：分式上下堆叠、根号、上下标、矩阵/`cases`/`aligned`、求和/积分上下限、重音与伸缩括号等，粗体/斜体/删除线/代码在含公式的块里同样保留。未知宏或 MathJax 无法解析的公式回退为 Unicode 数学文本。`terminal` 表面没有 `Svg` 元素，自动回退到 `lib/agyp-tex.js` 转出的 Unicode 数学文本预览（`x²`、`(a+b)/(2x)`、`√(x+1)`、`∑ᵢ₌₁ⁿ`、`(a  b; c  d)` 等）。代码围栏/行内代码里的 `$`、`$5 and $10` 货币写法、以及 `$...$` / `$$...$$` / `\(...\)` 这类纯省略号占位示例都不会被当成公式。
 - **主题跟随**：矢量预览的 SVG 内置浅色/深色两套配色并通过 `prefers-color-scheme` 自动切换（由 Desktop / VS Code / 移动端渲染环境决定），在 `<img>` 中也能随应用主题生效；同时读取 Claude Code 的 `theme` 设置行作为不支持媒体查询时的兜底，并在 `config.set` 主题变化时重绘。也可手动输入 `/md-preview 浅色`、`/md-preview 深色` 强制配色，`/md-preview 自动` 恢复跟随。矢量公式自带字形路径，不依赖本机数学字体。
 - **关于从聊天记录复制**：Claude Code 聊天记录里选中复制得到的通常是**渲染后的纯文本**（`**加粗**` 的星号与反引号已在复制时丢失），因此粘进输入框后只是普通文字，预览不会凭空加粗，也不会出现预览条；要测试排版请直接输入/粘贴带标记的源码，或先运行下面的示例命令。另外，Claude Code 的**聊天回复区**由宿主自己渲染，本 Mod 无法改变助手回复里 `$...$` 的显示方式——它只负责输入框上方的预览带。
 - **快捷示例**：输入 `/md-preview 示例`（或 `/md-preview demo`）会把当前草稿替换成一段包含 `# 标题`、`**加粗**`、`*斜体*`、`~~删除线~~`、行内代码、表格、行内与块级公式的示例草稿，方便立刻查看排版效果。
@@ -131,10 +131,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-persist.ps1
 
 ```
 agy-composer-preview/
-├─ plugin.json                  Antigravity 插件清单（name: composer-md-preview，version 0.3.0）
+├─ plugin.json                  Antigravity 插件清单（name: composer-md-preview，version 0.3.1）
 ├─ agy-market.json              市场元数据
 ├─ .claude-plugin/
-│  ├─ plugin.json               Claude Code Mod 清单（name: composer-md-preview，version 0.4.0）
+│  ├─ plugin.json               Claude Code Mod 清单（name: composer-md-preview，version 0.4.1）
 │  └─ marketplace.json          Claude Code 市场入口（/plugin install ... --marketplace ...）
 ├─ hooks/
 │  ├─ hooks.json                声明 Mod 模块 ./register.tsx
@@ -200,7 +200,7 @@ $env:AGYP_LIVE_TYPE="1"; node tests/harness/live-check.mjs
 - **Node 单元测试 10/10 通过**：LaTeX→MathML（分式/根式/矩阵/cases/重音/变体/伸缩括号/未知宏回退）、公式扫描（`$…$`、`$$…$$`、`\(…\)`、`\[…\]`、货币与代码排除）、KaTeX 注释 TeX → `$…$` / `$$…$$` Markdown（含 `$` 回退与换行折叠）、重新注入生命周期（`AGYP_OWNER` 令牌与卸载清理）、注入 bundle 可解析且内嵌 vendored client 原文与 Antigravity 选择器、上游来源/许可证/署名、`plugin.json` 版本与 `PAGE_SCRIPT_VERSION` 一致且 README 引用文件齐全。
 - **Claude Code Mod 校验与测试（Claude Code 2.1.347）**：`claude plugin validate .` 通过（清单、hooks、`tsconfig`/类型检查、命令名静态读取均无报错）；`claude plugin test .` 13/13 通过：LaTeX→Unicode（分式/根式/矩阵/上下标/重音/未知宏回退）、`buildPreview` 保留 Markdown 并转换行内/块级公式且跳过代码围栏与货币、`\(...\)`/`\[...\]` 定界符、长草稿截断与纯文本不显示、`$...$` / `$$...$$` / `\(...\)` 占位示例不误判为公式；`layoutTypesetPreview` 把含公式的块排成自包含 MathJax SVG（分式/根号/上下标/矩阵的 `mfrac`/`mroot`/`msubsup`/`mtable` 矢量节点，粗体/斜体/删除线/代码样式，自动/强制深/浅主题配色与 `prefers-color-scheme` 媒体查询，alt 文本，`fitHeight` 等比缩放，1200 字符与高度截断）；以及在 `terminal`/`desktop`/`vscode`/`mobile` 四个表面通过 `AbovePrompt` 挂载：终端显示 Unicode Markdown 且无 `Svg`，其余三个表面显示原生 Markdown（纯文本块）与 `Svg`（公式块）并切换主题配色、`/md-preview` 显示隐藏、`/md-preview 浅色`/`深色`/`自动` 切换配色、`/md-preview demo` 填入示例草稿并渲染粗体与全部公式。生成的 SVG 已用 headless Edge 以 `<img>` 方式分别在浅色与 `--force-dark-mode` 下渲染截图核对：同一份 SVG 在浅色页面显示深色公式、在深色页面自动切为浅色公式，且按 60vh 卡片高度渲染时内容与底部说明完整不被裁切；**未在真实 Claude Code Desktop 输入框中人工验收最终视觉效果**（测试台通过 stub `prompt.read` 提供草稿，未在 Desktop 应用窗口内实测）。
 - **Chromium 测试台（经 ego-browser 实际操作）**：模拟 Antigravity 的嵌套 DOM 与浅/深主题；富文本样例渲染标题、列表、任务框、表格、引用、代码高亮、链接、行内/块级（含多行）公式与未知宏回退；点击公式与方向键进出公式时阅读层保持显示、光标贴边；`</>` 源码模式来回切换；空输入框真实键盘键入 `你好 **world** $a+b$` 后实时排版；展开/收起 70vh；深色主题变量映射；`Ctrl+A` + `Ctrl+C` 真实剪贴板读回原始 Markdown（`$E=mc^2$` / `$a+b$` 与 `**加粗**` 原样）；合成 KaTeX 富文本剪贴板（含 `<math><semantics><mrow>…</mrow><annotation encoding="application/x-tex">…</annotation></semantics></math>` 与 `.katex-html` 视觉副本、块级 `.katex-display`、`$5 and $10` 货币）粘贴后，源码得到 `$h \in \{2\%, 5\%, 10\%\}$`、`$0.90\times/1.00\times/1.10\times$`、`$$\displaystyle x = \frac{-b}{2a}$$`，无三重重复文本，货币保持原样，阅读层渲染 3 个含 MathML/annotation 的公式（1 个块级）、0 个回退，标题/粗体/代码正常；重新加载同一 bundle 模拟重新注入，以及 `close()` → `open()` 关闭再启用后，阅读层/光标各只剩 1 份且带当前实例令牌，点击阅读层文字命中返回有效偏移、原生编辑器获得焦点并可定位光标，`Backspace` 每次删掉 1 个字符（源码 25→24→23→22）且阅读层同步更新。
-- **真实宿主（本机 Antigravity 2.41.1）**：通过 `AgypInjector` 注入 0.2.0 bundle（`forceReinject`），确认挂载无错、旧浮层已清除、工具栏 766×36 位于 766px 卡片正上方且同宽、主题变量映射为浅色值；在空输入框临时键入 `墨览测试 $E=mc^2$ **加粗**` 后确认 `readingOn/readingVisible` 为真、渲染出 1 个 MathML 公式（`data-cl-tex="E=mc^2"`）、`Home` 移出标记后粗体按排版渲染、人工移除阅读层节点后下一次 `render` 自动挂回、`Ctrl+A` 选区 20 字符包含 `$E=mc^2$` 与 `**加粗**` 且锚点在原生编辑器内；随后清空输入框、恢复初始空状态并回到原生显示。验证时 Antigravity 窗口处于隐藏/最小化状态（`visibilityState=hidden`，`requestAnimationFrame` 不触发），测试临时把页面的 `requestAnimationFrame` 垫成 `setTimeout` 以驱动引擎渲染，结束后已还原。
+- **真实宿主（本机 Antigravity 2.41.1）**：通过 `AgypInjector` 注入 0.2.0 bundle（`forceReinject`），确认挂载无错、旧浮层已清除、工具栏 766×36 位于 766px 卡片正上方且同宽、主题变量映射为浅色值；在空输入框临时键入 `预览测试 $E=mc^2$ **加粗**` 后确认 `readingOn/readingVisible` 为真、渲染出 1 个 MathML 公式（`data-cl-tex="E=mc^2"`）、`Home` 移出标记后粗体按排版渲染、人工移除阅读层节点后下一次 `render` 自动挂回、`Ctrl+A` 选区 20 字符包含 `$E=mc^2$` 与 `**加粗**` 且锚点在原生编辑器内；随后清空输入框、恢复初始空状态并回到原生显示。验证时 Antigravity 窗口处于隐藏/最小化状态（`visibilityState=hidden`，`requestAnimationFrame` 不触发），测试临时把页面的 `requestAnimationFrame` 垫成 `setTimeout` 以驱动引擎渲染，结束后已还原。
 - **持久化安装已实测**：`scripts/install-persist.ps1` 在隔离临时主目录中验证了空环境首次安装、重复运行幂等（第二次运行不再改动已就绪的配置、内容保持不变）、删除 AGY 插件目录与 CC 缓存后重跑自动恢复；在本机真实用户目录运行后 AGY 插件文件/配置条目、CC 0.4.0 缓存与两个 dev-mods 副本均已同步，宿主已自动拉起 Sidecar 并通过 CDP 确认注入存活；Startup 文件夹 VBS 经 `wscript.exe` 实跑确认会隐藏触发脚本并写入日志。**整机注销/重启后的冷启动链路未实测**。
 - **未覆盖**：把本插件放入 `~/.gemini/config/plugins` 并重启后由宿主自动拉起 Sidecar 的完整安装链路（仅确认了运行中宿主自动发现并拉起 Sidecar，未做完整退出再启动实测）；真实窗口可见状态下的鼠标拖选、滚动、输入法组合输入与长文性能；Antigravity 弹层菜单与 `MENU_SEL`（含 `[data-base-ui-popup]`）的交互；从真实聊天窗口（而非合成剪贴板）复制的 KaTeX 回复粘贴链路；链接文字内部的公式（上游对链接标签禁用行内扫描，会显示原始 `$…$`）；Claude Code Desktop 真实窗口内 `Svg` 元素在面板宽度/主题切换/不同系统字体下的最终视觉细节（`AbovePrompt` 的 `bodyColumns` 到 CSS 像素按 7.6 倍估算，宽度 240–900px）。
 

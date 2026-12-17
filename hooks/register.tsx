@@ -6,7 +6,7 @@ import { layoutTypesetPreview } from './typeset.mjs'
 
 const COMMAND = 'md-preview'
 
-const DEMO_DRAFT = `# 墨览 · 实时预览示例
+const DEMO_DRAFT = `# Markdown/LaTeX 预览示例
 
 - **加粗**、*斜体*、~~删除线~~、\`行内代码\`
 - 行内公式：$E = mc^2$ 和分式 $\\frac{a+b}{2x}$
@@ -170,7 +170,7 @@ export const register: Register = on => {
     draftReady = true
     await $.command.register({
       name: COMMAND,
-      description: '显示/隐藏墨览 · 输入框上方 Markdown/LaTeX 实时预览',
+      description: '显示/隐藏 Claude Code 输入框上方的 Markdown/LaTeX 实时预览',
     })
     await refreshTheme($)
     return next(e)
@@ -191,13 +191,13 @@ export const register: Register = on => {
       themeMode = 'light'
       typesetValid = false
       $.ui.invalidate('ui.render')
-      return { text: '墨览：预览配色已切换为浅色（可用 /md-preview 深色 或 自动 切换）。' }
+      return { text: 'Markdown/LaTeX 预览：配色已切换为浅色（可用 /md-preview 深色 或 自动 切换）。' }
     }
     if (lowerArgs === '深色' || lowerArgs === 'dark') {
       themeMode = 'dark'
       typesetValid = false
       $.ui.invalidate('ui.render')
-      return { text: '墨览：预览配色已切换为深色（可用 /md-preview 浅色 或 自动 切换）。' }
+      return { text: 'Markdown/LaTeX 预览：配色已切换为深色（可用 /md-preview 浅色 或 自动 切换）。' }
     }
     if (lowerArgs === '自动' || lowerArgs === 'auto') {
       themeMode = 'auto'
@@ -206,7 +206,7 @@ export const register: Register = on => {
       await refreshTheme($)
       typesetValid = false
       $.ui.invalidate('ui.render')
-      return { text: '墨览：预览配色已恢复自动跟随主题。' }
+      return { text: 'Markdown/LaTeX 预览：配色已恢复自动跟随主题。' }
     }
     if (args === 'demo' || args === '示例') {
       const filled = await $.prompt.fill({ text: DEMO_DRAFT, mode: 'replace' })
@@ -215,16 +215,16 @@ export const register: Register = on => {
       $.ui.invalidate('ui.render')
       return {
         text: filled.isFilled
-          ? '墨览：已填入示例草稿（标题、加粗、列表、表格、行内与块级公式）。'
-          : '墨览：当前会话没有可写入的输入框。',
+          ? 'Markdown/LaTeX 预览：已填入示例草稿（标题、加粗、列表、表格、行内与块级公式）。'
+          : 'Markdown/LaTeX 预览：当前会话没有可写入的输入框。',
       }
     }
     visible = !visible
     $.ui.invalidate('ui.render')
     return {
       text: visible
-        ? '墨览实时预览：已显示（输入框上方将实时呈现 Markdown/LaTeX 排版）。'
-        : '墨览实时预览：已隐藏（输入 /md-preview 可再次显示）。',
+        ? 'Markdown/LaTeX 预览：已显示（输入框上方将实时呈现 Markdown/LaTeX 排版）。'
+        : 'Markdown/LaTeX 预览：已隐藏（输入 /md-preview 可再次显示）。',
     }
   })
 
@@ -282,7 +282,7 @@ export const register: Register = on => {
               ),
             )}
             <Text dimColor size="caption">
-              墨览 · 实时预览{formulaNote}
+              Markdown/LaTeX 预览{formulaNote}
               {truncatedNote} · 矢量公式 · /md-preview 隐藏
             </Text>
           </Box>
@@ -297,7 +297,7 @@ export const register: Register = on => {
       <Box flexDirection="column">
         <Markdown text={preview.markdown} />
         <Text dimColor size="caption">
-          墨览 · 实时预览{formulaNote}
+          Markdown/LaTeX 预览{formulaNote}
           {truncatedNote} · /md-preview 隐藏
         </Text>
       </Box>

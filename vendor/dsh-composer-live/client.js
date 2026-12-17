@@ -1803,7 +1803,7 @@ window.__ModuleLoader__.load({
 			return nextRun;
 		}
 
-		// [agyp-port] LaTeX 公式支持（墨览新增）：识别 $...$ / \(...\) 与 $$...$$ / \[...\]，
+		// [agyp-port] LaTeX 公式支持（agyp-port 新增）：识别 $...$ / \(...\) 与 $$...$$ / \[...\]，
 		// 渲染为 MathML（AgyPreviewEngine.latexToMathML，由页内 agyp-tex.js 提供；失败时回退原始 TeX）。
 		// 公式在阅读层是「原子节点」：占一段原文位置，点击/选区映射仍指向完整源码，复制仍得到原始 TeX。
 		function agypReadMath(text) {
