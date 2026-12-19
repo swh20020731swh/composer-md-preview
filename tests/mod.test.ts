@@ -385,7 +385,9 @@ test('prompt.submit clears the preview after a draft is sent', async ($, on) => 
   expect(await ui.find({ type: 'Svg' })).toBeTruthy()
 
   const submitted = boxText
-  boxText = ''
+  // 宿主在提交时可能还没来得及清空 prompt.read，或返回的文本与 e.text 有空白差异；
+  // 成功提交后预览都必须收起。
+  boxText = submitted + '\n'
   await $.prompt.submit({ text: submitted, wait: false, origin: { kind: 'composer' } })
   expect(await ui.find({ type: 'Markdown' })).toBeUndefined()
   expect(await ui.find({ type: 'Svg' })).toBeUndefined()

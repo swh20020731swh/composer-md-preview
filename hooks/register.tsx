@@ -243,19 +243,40 @@ export const register: Register = on => {
 
   on('prompt.submit', async ($, e, next) => {
     const result = await next(e)
-    let remaining = ''
-    try {
-      const box = await $.prompt.read()
-      if (box && typeof box.text === 'string') remaining = box.text
-    } catch {
-      remaining = ''
-    }
-    // Desktop 提交后输入框已经清空，但不一定再发 prompt.change；这里主动同步，
-    // 避免旧草稿的预览留在输入框上方。若提交被拦截且草稿仍在，则保留预览。
+    // 成功提交后草稿已经变成聊天消息，宿主会清空输入框但不一定再发 prompt.change；
+    // 直接清空草稿并刷新，避免旧预览残留。提交被拦截（drop）且草稿还在时保留预览。
     const dropped = Boolean(result && 'drop' in result && (result as any).drop)
-    if (!dropped && remaining === e.text) remaining = ''
-    setDraft(remaining)
-    $.ui.invalidate('ui.render')
+    if (!dropped) {
+      setDraft('')
+      $.ui.invalidate('ui.render')
+    }
+    return result
+  })
+
+  on('turn.start', async ($, e, next) => {
+    const result = await next(e)
+    if (!e.agentId) {
+      // 兜底：主回合开始时以输入框实际草稿为准（提交的提示词若还在输入框读数里则视为已发送）。
+      let synced = false
+      let remaining = ''
+      try {
+        const box = await $.prompt.read()
+        if (box && typeof box.text === 'string') {
+          remaining = box.text
+          synced = true
+        }
+      } catch {
+        synced = false
+      }
+      if (synced) {
+        const turnText = String(e.text ?? '').trim()
+        if (turnText && remaining.trim() === turnText) remaining = ''
+        if (remaining !== draft) {
+          setDraft(remaining)
+          $.ui.invalidate('ui.render')
+        }
+      }
+    }
     return result
   })
 
