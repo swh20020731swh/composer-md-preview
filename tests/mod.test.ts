@@ -366,3 +366,29 @@ test('/md-preview demo fills a sample draft with bold and formulas', async ($, o
   expect(await terminal.find({ type: 'Svg' })).toBeUndefined()
   await terminal.unmount()
 })
+
+test('prompt.submit clears the preview after a draft is sent', async ($, on) => {
+  let boxText = '## 草稿\n\n- **加粗** 与 $x^2$'
+  on('command.register', () => ({ value: { command: 'md-preview' } }))
+  on('prompt.read', () => ({ value: { text: boxText, cursor: boxText.length } }))
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  const ui = await $.ui.mount({
+    plugin: PLUGIN,
+    surface: 'desktop',
+    component: 'AbovePrompt',
+    props: BAND,
+  })
+  expect(await ui.find({ type: 'Markdown' })).toBeTruthy()
+  expect(await ui.find({ type: 'Svg' })).toBeTruthy()
+
+  const submitted = boxText
+  boxText = ''
+  await $.prompt.submit({ text: submitted, wait: false, origin: { kind: 'composer' } })
+  expect(await ui.find({ type: 'Markdown' })).toBeUndefined()
+  expect(await ui.find({ type: 'Svg' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Markdown\/LaTeX 预览/ })).toBeUndefined()
+  await ui.unmount()
+})

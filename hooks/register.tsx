@@ -241,6 +241,24 @@ export const register: Register = on => {
     return next(e)
   })
 
+  on('prompt.submit', async ($, e, next) => {
+    const result = await next(e)
+    let remaining = ''
+    try {
+      const box = await $.prompt.read()
+      if (box && typeof box.text === 'string') remaining = box.text
+    } catch {
+      remaining = ''
+    }
+    // Desktop 提交后输入框已经清空，但不一定再发 prompt.change；这里主动同步，
+    // 避免旧草稿的预览留在输入框上方。若提交被拦截且草稿仍在，则保留预览。
+    const dropped = Boolean(result && 'drop' in result && (result as any).drop)
+    if (!dropped && remaining === e.text) remaining = ''
+    setDraft(remaining)
+    $.ui.invalidate('ui.render')
+    return result
+  })
+
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (!visible || e.props.hasSurvey || e.props.isCollapsed) return next(e)
     if (!draftReady) {

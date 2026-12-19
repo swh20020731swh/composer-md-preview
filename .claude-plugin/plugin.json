@@ -1,6 +1,6 @@
 {
   "name": "composer-md-preview",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Claude Code 输入框上方 Markdown/LaTeX 实时预览（矢量公式排版）",
   "author": {
     "name": "composer-md-preview contributors"

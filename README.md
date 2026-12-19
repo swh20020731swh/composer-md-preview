@@ -11,7 +11,7 @@ v0.2.0 起，旧版「输入框上方的预览浮层 + 标签页」整套界面�
 >
 > **Antigravity 版（v0.3.1）**：新增持久化安装与登录自修复脚本 `scripts/install-persist.ps1`（详见[持久化安装与自修复](#持久化安装与自修复window推荐)），修复插件被宿主清理或因配置缺失丢失的问题。
 >
-> **Claude Code Mod 版（v0.4.1）**：同一仓库同时是一个 Claude Code Mods 插件（`.claude-plugin/plugin.json` + `hooks/register.tsx`），在 Claude Code 输入框**上方**实时预览草稿的 Markdown/LaTeX 排版，不修改输入框本身。含公式的块在 Desktop / VS Code / 移动端用离线 MathJax 排成真正的矢量公式（分式上下堆叠、根号、上下标、矩阵、求和/积分上下限），终端无 `Svg` 元素时回退为 Unicode 数学文本。见[下方说明](#claude-code-mod输入框上方实时预览)。
+> **Claude Code Mod 版（v0.4.2）**：同一仓库同时是一个 Claude Code Mods 插件（`.claude-plugin/plugin.json` + `hooks/register.tsx`），在 Claude Code 输入框**上方**实时预览草稿的 Markdown/LaTeX 排版，不修改输入框本身。含公式的块在 Desktop / VS Code / 移动端用离线 MathJax 排成真正的矢量公式（分式上下堆叠、根号、上下标、矩阵、求和/积分上下限），终端无 `Svg` 元素时回退为 Unicode 数学文本。见[下方说明](#claude-code-mod输入框上方实时预览)。
 
 ## 截图
 
@@ -88,6 +88,7 @@ Claude Code 官方文档明确「输入框是 Claude Code 自己的」，Mods �
 - **关于从聊天记录复制**：Claude Code 聊天记录里选中复制得到的通常是**渲染后的纯文本**（`**加粗**` 的星号与反引号已在复制时丢失），因此粘进输入框后只是普通文字，预览不会凭空加粗，也不会出现预览条；要测试排版请直接输入/粘贴带标记的源码，或先运行下面的示例命令。另外，Claude Code 的**聊天回复区**由宿主自己渲染，本 Mod 无法改变助手回复里 `$...$` 的显示方式——它只负责输入框上方的预览带。
 - **快捷示例**：输入 `/md-preview 示例`（或 `/md-preview demo`）会把当前草稿替换成一段包含 `# 标题`、`**加粗**`、`*斜体*`、`~~删除线~~`、行内代码、表格、行内与块级公式的示例草稿，方便立刻查看排版效果。
 - **不会弄乱草稿**：Mod 只读草稿（`prompt.edit` 只是观察并返回 `next(e)` 的结果，不吞键、不改写文本、不加 decoration）；在输入框里复制到的始终是原始 Markdown/TeX 源码。只有你主动执行 `/md-preview 示例` 时才会写入示例草稿。
+- **发送后自动收起**：`prompt.submit` 后重新读取输入框草稿并刷新预览（即使宿主在提交后没再发 `prompt.change`），已发送的草稿不会继续留在输入框上方。
 - **自动让路与自适应高度**：草稿为普通文字（没有 Markdown/公式标记）、空草稿、有调查问卷（`hasSurvey`）或面板被用户折叠（`isCollapsed`）时不绘制，把原位让给其他 Mod；内容高度按预览带的行预算（`scroll.bodyRows` / `maxRows`）计算，内容较多时先把整段矢量预览等比缩小到预算内（最低约 68%，保留全部公式），仍然放不下才截断到 16 行 / 1200 字符并标注「已截断」，避免卡片底部被裁切。
 - **开关**：输入 `/md-preview` 可显示/隐藏预览，再输入一次恢复。
 - **与 Antigravity 版的区别**：Antigravity 版是输入框内就地所见即所得排版（Lexical 透明化 + 原生选区，公式用 Chromium 内置 MathML Core 在输入框内渲染）；Claude Code 版受官方能力限制，是输入框上方的只读排版预览，输入框本身保持纯文本，公式在预览带中用 MathJax 矢量 SVG 排版（终端回退为 Unicode 数学文本）。
@@ -134,7 +135,7 @@ agy-composer-preview/
 ├─ plugin.json                  Antigravity 插件清单（name: composer-md-preview，version 0.3.1）
 ├─ agy-market.json              市场元数据
 ├─ .claude-plugin/
-│  ├─ plugin.json               Claude Code Mod 清单（name: composer-md-preview，version 0.4.1）
+│  ├─ plugin.json               Claude Code Mod 清单（name: composer-md-preview，version 0.4.2）
 │  └─ marketplace.json          Claude Code 市场入口（/plugin install ... --marketplace ...）
 ├─ hooks/
 │  ├─ hooks.json                声明 Mod 模块 ./register.tsx
